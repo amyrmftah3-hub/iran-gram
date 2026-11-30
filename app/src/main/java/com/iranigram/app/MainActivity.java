@@ -433,7 +433,10 @@ public class MainActivity extends Activity {
             Matcher matcher = Pattern.compile("(?im)^\\s*Version code\\s*:\\s*(\\d+)\\s*$").matcher(body);
             if (!matcher.find()) return;
             int latestVersionCode = Integer.parseInt(matcher.group(1));
-            if (latestVersionCode <= BuildConfig.VERSION_CODE) return;
+            android.content.pm.PackageInfo installedInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
+            long installedVersionCode = Build.VERSION.SDK_INT >= 28
+                    ? installedInfo.getLongVersionCode() : installedInfo.versionCode;
+            if (latestVersionCode <= installedVersionCode) return;
             JSONArray assets = release.optJSONArray("assets");
             if (assets == null) return;
             JSONObject apk = null;

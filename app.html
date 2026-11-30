@@ -1386,6 +1386,36 @@ body{font-size:calc(14px * var(--ig-font-scale))}
 /* IranGram GIF picker and creator */
 .gif-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}.gif-card{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:0;color:var(--text);min-width:0}.gif-card img{display:block;width:100%;height:116px;object-fit:cover;background:#0d1722}.gif-card span{display:block;padding:7px;font-size:12px;text-align:center}.gif-tools{display:flex;gap:8px;margin-top:12px}.gif-tools button{flex:1}.gif-preview{width:100%;max-height:220px;object-fit:contain;background:#0b1520;border-radius:12px;margin-top:10px}.gif-progress{height:7px;border-radius:8px;background:var(--line);overflow:hidden;margin-top:12px}.gif-progress i{display:block;height:100%;width:0;background:#3390ec;transition:width .15s}
 @media(max-width:430px){.gif-card img{height:100px}}
+
+/* IranGram UI consistency fix: prevent native light controls leaking into dark screens */
+:root{color-scheme:dark;--field-bg:#202d3a;--field-border:#34495a;--field-text:#edf4f8}
+html,body{color-scheme:dark}
+input,textarea,select,option{color-scheme:dark}
+.modal input,.modal textarea,.modal select,
+#phoneContactSearch,#phoneContactsVcf,
+.searchbox input,.composefield textarea{
+  background-color:var(--field-bg)!important;
+  color:var(--field-text)!important;
+  border-color:var(--field-border)!important;
+  caret-color:#62b5f5;
+}
+input::placeholder,textarea::placeholder{color:#91a2b1!important;opacity:1}
+.modal,.modal .setting-row,#phoneContactsList{color:var(--field-text)}
+.modal .setting-row{background:transparent!important}
+.modal .tiny,.modal button.secondary{
+  background:#263746!important;color:#e8f1f7!important;border:1px solid #35495a!important
+}
+input[type="file"]{max-width:100%;color:#dbe7f0!important}
+input[type="file"]::file-selector-button{
+  background:#263746;color:#edf4f8;border:1px solid #405568;border-radius:8px;padding:7px 10px;margin-left:8px
+}
+.composer,.composefield{background:#17212b!important;color:#edf4f8!important}
+.composefield{background:#242f3d!important}
+.composefield textarea{background:transparent!important}
+@media(prefers-color-scheme:light){
+  html,body{color-scheme:dark}
+}
+
 </style>
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">

@@ -2,6 +2,20 @@ package com.amyrmftah3.irangram;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.DownloadManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
+import android.os.Environment;
+import android.provider.Settings;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -54,7 +68,39 @@ public class MainActivity extends Activity {
     private static final String NOTIFICATION_CHANNEL_ID = "irangram_messages";
     private int nextNotificationId = 1000;
     private static final int FILE_CHOOSER_REQUEST = 42;
-    private static final String APP_URL = "https://appassets.androidplatform.net/assets/app.html?v=1.3.17";
+    private static final String APP_URL = "https://appassets.androidplatform.net/assets/app.html?v=1.3.18";
+    private static final String RELEASE_API = "https://api.github.com/repos/amyrmftah3-hub/iran-gram/releases/latest";
+    private static final String RELEASE_DOWNLOAD_PREFIX = "https://github.com/amyrmftah3-hub/iran-gram/releases/download/";
+    private static final String UPDATE_PREFS = "irangram_updates";
+    private static final String UPDATE_DOWNLOAD_ID = "download_id";
+    private static final String APK_MIME = "application/vnd.android.package-archive";
+    private final ExecutorService updateExecutor = Executors.newSingleThreadExecutor();
+    private boolean updateReceiverRegistered = false;
+    private final BroadcastReceiver updateDownloadReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (!DownloadManager.ACTION_DOWNLOAD_COMPLETE.equals(intent.getAction())) return;
+            long completedId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
+            long expectedId = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE).getLong(UPDATE_DOWNLOAD_ID, -1L);
+            if (completedId != expectedId) return;
+            DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            DownloadManager.Query query = new DownloadManager.Query().setFilterById(completedId);
+            android.database.Cursor cursor = manager == null ? null : manager.query(query);
+            boolean success = false;
+            try {
+                if (cursor != null && cursor.moveToFirst()) {
+                    int status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                    success = status == DownloadManager.STATUS_SUCCESSFUL;
+                }
+            } finally { if (cursor != null) cursor.close(); }
+            if (webView != null) {
+                final boolean downloaded = success;
+                webView.post(() -> webView.evaluateJavascript(
+                    downloaded ? "window.onIranGramUpdateDownloaded && window.onIranGramUpdateDownloaded()"
+                               : "window.onIranGramUpdateFailed && window.onIranGramUpdateFailed()",
+                    null));
+            }
+        }
+    };
     private static final int NAVY = Color.rgb(7, 22, 55);
 
     private FrameLayout root;
@@ -82,6 +128,7 @@ public class MainActivity extends Activity {
         WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
         buildScreen();
         createWebView();
+        registerUpdateReceiver();
         if (savedInstanceState != null) {
             Bundle webState = savedInstanceState.getBundle("web_state");
             if (webState != null && webView.restoreState(webState) != null) {
@@ -329,6 +376,151 @@ public class MainActivity extends Activity {
             if (!currentUrl.startsWith("https://appassets.androidplatform.net/assets/")) return;
             runOnUiThread(() -> showNativeNotification(title, body));
         }
+
+        @JavascriptInterface
+        public void checkForUpdates() {
+            String currentUrl = webView == null ? "" : String.valueOf(webView.getUrl());
+            if (!currentUrl.startsWith("https://appassets.androidplatform.net/assets/")) return;
+            updateExecutor.execute(() -> fetchLatestRelease());
+        }
+
+        @JavascriptInterface
+        public void downloadUpdate(String downloadUrl) {
+            String currentUrl = webView == null ? "" : String.valueOf(webView.getUrl());
+            if (!currentUrl.startsWith("https://appassets.androidplatform.net/assets/")) return;
+            if (downloadUrl == null || !downloadUrl.startsWith(RELEASE_DOWNLOAD_PREFIX)
+                    || !downloadUrl.endsWith("/app-release.apk")) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "لینک به‌روزرسانی معتبر نیست.", Toast.LENGTH_LONG).show());
+                return;
+            }
+            runOnUiThread(() -> startUpdateDownload(downloadUrl));
+        }
+
+        @JavascriptInterface
+        public void installDownloadedUpdate() {
+            String currentUrl = webView == null ? "" : String.valueOf(webView.getUrl());
+            if (!currentUrl.startsWith("https://appassets.androidplatform.net/assets/")) return;
+            runOnUiThread(() -> installDownloadedUpdateNow());
+        }
+    }
+
+    private void registerUpdateReceiver() {
+        if (updateReceiverRegistered) return;
+        ContextCompat.registerReceiver(this, updateDownloadReceiver,
+                new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+                ContextCompat.RECEIVER_EXPORTED);
+        updateReceiverRegistered = true;
+    }
+
+    private void fetchLatestRelease() {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(RELEASE_API).openConnection();
+            connection.setRequestMethod("GET");
+            connection.setConnectTimeout(9000);
+            connection.setReadTimeout(9000);
+            connection.setRequestProperty("Accept", "application/vnd.github+json");
+            connection.setRequestProperty("User-Agent", "IranGram-Android-Updater");
+            int status = connection.getResponseCode();
+            if (status != HttpURLConnection.HTTP_OK) return;
+            StringBuilder response = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), "UTF-8"))) {
+                String line;
+                while ((line = reader.readLine()) != null) response.append(line);
+            }
+            JSONObject release = new JSONObject(response.toString());
+            String body = release.optString("body", "");
+            Matcher matcher = Pattern.compile("(?im)^\\s*Version code\\s*:\\s*(\\d+)\\s*$").matcher(body);
+            if (!matcher.find()) return;
+            int latestVersionCode = Integer.parseInt(matcher.group(1));
+            android.content.pm.PackageInfo installedInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
+            long installedVersionCode = Build.VERSION.SDK_INT >= 28
+                    ? installedInfo.getLongVersionCode() : installedInfo.versionCode;
+            if (latestVersionCode <= installedVersionCode) return;
+            JSONArray assets = release.optJSONArray("assets");
+            if (assets == null) return;
+            JSONObject apk = null;
+            for (int i = 0; i < assets.length(); i++) {
+                JSONObject asset = assets.optJSONObject(i);
+                if (asset != null && "app-release.apk".equals(asset.optString("name"))) { apk = asset; break; }
+            }
+            if (apk == null) return;
+            String downloadUrl = apk.optString("browser_download_url", "");
+            if (!downloadUrl.startsWith(RELEASE_DOWNLOAD_PREFIX) || !downloadUrl.endsWith("/app-release.apk")) return;
+            JSONObject payload = new JSONObject();
+            payload.put("versionName", release.optString("name", release.optString("tag_name", "نسخه جدید")));
+            payload.put("versionCode", latestVersionCode);
+            payload.put("downloadUrl", downloadUrl);
+            payload.put("size", apk.optLong("size", 0));
+            payload.put("releaseNotes", body);
+            runOnUiThread(() -> {
+                if (webView != null) webView.evaluateJavascript(
+                    "window.onIranGramUpdateAvailable && window.onIranGramUpdateAvailable(" + payload.toString() + ")", null);
+            });
+        } catch (Exception error) {
+            android.util.Log.w("IranGramUpdater", "Update check failed", error);
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    private void startUpdateDownload(String downloadUrl) {
+        try {
+            DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            if (manager == null) throw new IllegalStateException("Download service unavailable");
+            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(downloadUrl));
+            request.setTitle("به‌روزرسانی ایرانگرام");
+            request.setDescription("در حال دریافت نسخه جدید ایرانگرام");
+            request.setMimeType(APK_MIME);
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS,
+                    "IranGram-update-" + System.currentTimeMillis() + ".apk");
+            long id = manager.enqueue(request);
+            getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE).edit().putLong(UPDATE_DOWNLOAD_ID, id).apply();
+            Toast.makeText(this, "دانلود به‌روزرسانی شروع شد؛ می‌توانی به استفاده از برنامه ادامه بدهی.", Toast.LENGTH_LONG).show();
+        } catch (Exception error) {
+            android.util.Log.e("IranGramUpdater", "Could not start APK download", error);
+            Toast.makeText(this, "شروع دانلود به‌روزرسانی ممکن نشد؛ دوباره تلاش کن.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void installDownloadedUpdateNow() {
+        long id = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE).getLong(UPDATE_DOWNLOAD_ID, -1L);
+        if (id < 0) {
+            Toast.makeText(this, "فایل به‌روزرسانی پیدا نشد؛ دوباره دانلود کن.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            if (manager == null) throw new IllegalStateException("Download service unavailable");
+            android.database.Cursor cursor = manager.query(new DownloadManager.Query().setFilterById(id));
+            boolean success = false;
+            try {
+                if (cursor != null && cursor.moveToFirst()) {
+                    success = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL;
+                }
+            } finally { if (cursor != null) cursor.close(); }
+            if (!success) {
+                Toast.makeText(this, "دانلود هنوز کامل نشده یا ناموفق بوده است.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+                Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                startActivity(settings);
+                Toast.makeText(this, "اجازه نصب از ایرانگرام را فعال کن و دوباره روی نصب بزن.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            Uri apkUri = manager.getUriForDownloadedFile(id);
+            if (apkUri == null) throw new IllegalStateException("Downloaded APK URI unavailable");
+            Intent install = new Intent(Intent.ACTION_VIEW);
+            install.setDataAndType(apkUri, APK_MIME);
+            install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(install);
+        } catch (Exception error) {
+            android.util.Log.e("IranGramUpdater", "Could not launch APK installer", error);
+            Toast.makeText(this, "باز کردن نصب‌کننده اندروید ممکن نشد.", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void sendContactsToWeb() {
@@ -490,6 +682,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacks(loadTimeout);
+        if (updateReceiverRegistered) { try { unregisterReceiver(updateDownloadReceiver); } catch (Exception ignored) {} updateReceiverRegistered = false; }
+        updateExecutor.shutdownNow();
         if (filePathCallback != null) { filePathCallback.onReceiveValue(null); filePathCallback = null; }
         if (webView != null) {
             webView.stopLoading();

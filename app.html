@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b8fd3">
-<meta name="application-version" content="1.3.17">
+<meta name="application-version" content="1.3.18">
 <title>ایرانگرام | پیام‌رسان ایرانی</title>
 <style>
 :root{--blue:#168acd;--blue2:#087fbd;--bg:#e9f1f6;--panel:#fff;--text:#17212b;--muted:#71808f;--line:#e6edf2;--chat:#dcecf4;--bubble:#fff;--mine:#d9fdd3;--shadow:0 5px 24px #0a3a5510}
@@ -4080,6 +4080,48 @@ html,body{width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavio
  const gifButton=document.getElementById('gifBtn');if(gifButton)gifButton.addEventListener('click',openGifPicker);
 })();
 
+</script>
+
+<script id="iranGramApkUpdater">
+(()=> {
+ let latestUpdate=null;
+ const native=window.IranGramAndroid;
+ const sizeLabel=bytes=>{
+  const n=Number(bytes)||0;
+  if(n<1024)return n+' بایت';
+  if(n<1048576)return (n/1024).toFixed(0)+' کیلوبایت';
+  return (n/1048576).toFixed(1)+' مگابایت';
+ };
+ window.onIranGramUpdateAvailable=info=>{
+  if(!info||!info.downloadUrl||!native)return;
+  latestUpdate=info;
+  const version=esc(String(info.versionName||'نسخه جدید'));
+  const size=sizeLabel(info.size);
+  showModal('به‌روزرسانی ایرانگرام',
+   '<p class="subtle">نسخه جدید <b>'+version+'</b> آماده است.</p>'+
+   '<p class="subtle">حجم دانلود: '+size+'</p>'+
+   '<p class="subtle">دانلود در پس‌زمینه انجام می‌شود و گفتگوهایت بسته نمی‌شوند.</p>'+
+   '<div class="modalactions"><button class="secondary" data-close>بعداً</button><button class="primary" id="igDownloadUpdate">دانلود به‌روزرسانی</button></div>');
+  const button=$('#igDownloadUpdate');
+  if(button)button.onclick=()=>{
+   if(!latestUpdate)return;
+   button.disabled=true;button.textContent='در حال شروع دانلود…';
+   native.downloadUpdate(latestUpdate.downloadUrl);
+   setTimeout(()=>{if(button.isConnected){button.disabled=false;button.textContent='تلاش دوباره'}},1800);
+  };
+ };
+ window.onIranGramUpdateDownloaded=()=>{
+  showModal('دانلود کامل شد',
+   '<p class="subtle">فایل نسخه جدید آماده نصب است. برای ادامه، نصب را بزن و تأیید اندروید را انجام بده.</p>'+
+   '<div class="modalactions"><button class="secondary" data-close>بعداً</button><button class="primary" id="igInstallUpdate">نصب به‌روزرسانی</button></div>');
+  const button=$('#igInstallUpdate');
+  if(button)button.onclick=()=>native&&native.installDownloadedUpdate();
+ };
+ window.onIranGramUpdateFailed=()=>toast('دانلود به‌روزرسانی ناموفق بود؛ اتصال اینترنت را بررسی کن و دوباره تلاش کن.');
+ window.addEventListener('load',()=>{
+  if(native&&typeof native.checkForUpdates==='function')setTimeout(()=>native.checkForUpdates(),4500);
+ });
+})();
 </script>
 </body>
 

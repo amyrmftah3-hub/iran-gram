@@ -408,7 +408,7 @@ public class MainActivity extends Activity {
         if (updateReceiverRegistered) return;
         ContextCompat.registerReceiver(this, updateDownloadReceiver,
                 new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
-                ContextCompat.RECEIVER_NOT_EXPORTED);
+                ContextCompat.RECEIVER_EXPORTED);
         updateReceiverRegistered = true;
     }
 

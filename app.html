@@ -1321,7 +1321,7 @@ body{font-family:Tahoma,"Vazirmatn","Segoe UI",Arial,sans-serif;letter-spacing:0
 #emojiBtn{flex:0 0 32px!important;width:32px!important;min-width:32px!important}
 @media(max-width:390px){
  #emojiBtn{display:none!important}
- #voiceRecordBtn,{flex-basis:34px!important;width:34px!important;min-width:34px!important;height:38px!important}
+ #voiceRecordBtn{flex-basis:34px!important;width:34px!important;min-width:34px!important;height:38px!important}
  .composer{gap:3px!important;padding-left:5px!important;padding-right:5px!important}
 }
 .reward-card{background:linear-gradient(145deg,#142d4d,#1d5278);border:1px solid #347eb2;border-radius:16px;padding:16px;text-align:center;margin-bottom:14px;color:#fff}.reward-points{font-size:38px;font-weight:800;color:#7dd3fc}.reward-card p{font-size:13px;line-height:1.8;color:#e1f2ff}.reward-video{display:inline-block;color:#fff;text-decoration:none;background:#e53955;padding:10px 15px;border-radius:10px;font-size:13px;margin:4px}.reward-success{background:#153d31;color:#a8f0cd;padding:10px;border-radius:10px;font-size:13px}.reward-pending{background:#493a16;color:#ffe6a1;padding:10px;border-radius:10px;font-size:13px}.reward-rejected{background:#4b2228;color:#ffd3d7;padding:10px;border-radius:10px;font-size:13px}.reward-submit{padding:12px;border:1px solid var(--line);border-radius:12px;margin:12px 0}.reward-submit input{margin:8px 0}.reward-submit button{width:100%;margin-top:10px}.reward-redeem{margin-top:15px;padding-top:12px;border-top:1px solid var(--line)}.reward-redeem .primary{width:100%;margin-top:12px}
@@ -1436,7 +1436,7 @@ input[type="file"]::file-selector-button{
 .composefield #attachBtn{min-width:34px;min-height:34px;width:34px;height:34px;padding:4px;border-radius:50%;font-size:22px;color:#8a9aa5!important;order:2}
 #emojiBtn{order:0}
 #photoBtn{display:none}
-#voiceRecordBtn,{background:transparent;color:#8195a3}
+#voiceRecordBtn{background:transparent;color:#8195a3}
 .composer .send{width:44px;height:44px;min-width:44px;border-radius:50%;box-shadow:0 2px 6px #168bd52b;font-size:19px}
 @media(max-width:430px){.composer{gap:4px;padding-left:6px;padding-right:6px}.composer .round{width:34px;min-width:34px;height:38px;font-size:18px}.composer .send{width:42px;min-width:42px;height:42px}.composefield{padding-left:9px;padding-right:5px}}
 body.dark .composer{background:#17212b;border-color:#253341}
@@ -2736,13 +2736,24 @@ function newChat(){
    if(!users||users.length!==1){toast(users&&users.length>1?'چند نفر این نام را دارند؛ نام کاربری دقیق‌تری وارد کن.':'کاربری با این نام پیدا نشد.');return}
    const existing=state.chats.find(c=>c.type==='people'&&c.recipientUserId===users[0].id);
    if(existing){closeModal();openChat(existing.id);return}
-   const {data:conv,error:convError}=await supabaseClient.from('conversations').insert({title:users[0].display_name||users[0].username||term,type:'private',created_by:currentUser.id}).select('id').single();
-   if(convError){toast('ساخت گفتگو ناموفق بود: '+convError.message);return}
-   const {error:ownerError}=await supabaseClient.from('conversation_members').insert({conversation_id:conv.id,user_id:currentUser.id,role:'owner'});
-   if(ownerError){toast('ثبت مالک گفتگو ناموفق بود: '+ownerError.message);return}
-   const {error:memberError}=await supabaseClient.from('conversation_members').insert({conversation_id:conv.id,user_id:users[0].id,role:'member'});
-   if(memberError){toast('افزودن مخاطب ناموفق بود: '+memberError.message);return}
-   closeModal();await loadOnlineChats();openChat(conv.id);return;
+   const createButton=$('#createChat');
+   createButton.disabled=true;createButton.textContent='در حال ساخت…';
+   const {data:conversationId,error:conversationError}=await supabaseClient.rpc('create_private_conversation',{p_target_user_id:users[0].id});
+   if(conversationError){
+    createButton.disabled=false;createButton.textContent='ساخت گفت‌وگو';
+    toast('ساخت گفتگو ناموفق بود: '+conversationError.message);return;
+   }
+   if(!conversationId){
+    createButton.disabled=false;createButton.textContent='ساخت گفت‌وگو';
+    toast('ساخت گفتگو ناموفق بود: شناسه گفتگو دریافت نشد.');return;
+   }
+   await loadOnlineChats();
+   const createdConversation=state.chats.find(c=>String(c.id)===String(conversationId));
+   if(!createdConversation){
+    createButton.disabled=false;createButton.textContent='ساخت گفت‌وگو';
+    toast('گفتگو ساخته شد، اما در فهرست بارگذاری نشد. فهرست را تازه‌سازی کن.');return;
+   }
+   closeModal();openChat(createdConversation.id);return;
   }
   authModal();
  };

@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
     private static final String NOTIFICATION_CHANNEL_ID = "irangram_messages";
     private int nextNotificationId = 1000;
     private static final int FILE_CHOOSER_REQUEST = 42;
-    private static final String APP_URL = "https://appassets.androidplatform.net/assets/app.html?v=1.3.18";
+    private static final String APP_URL = "https://appassets.androidplatform.net/assets/app.html?v=1.3.19";
     private static final String RELEASE_API = "https://api.github.com/repos/amyrmftah3-hub/iran-gram/releases/latest";
     private static final String RELEASE_DOWNLOAD_PREFIX = "https://github.com/amyrmftah3-hub/iran-gram/releases/download/";
     private static final String UPDATE_PREFS = "irangram_updates";
@@ -259,7 +259,24 @@ public class MainActivity extends Activity {
             @Override
             public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
                 handler.removeCallbacks(loadTimeout);
-                showError("بخش نمایش برنامه متوقف شد. برای راه‌اندازی دوباره تلاش کن.");
+                pageLoaded = false;
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                    filePathCallback = null;
+                }
+                if (pendingWebPermission != null) {
+                    try { pendingWebPermission.deny(); } catch (Exception ignored) {}
+                    pendingWebPermission = null;
+                }
+                if (view != null) {
+                    try { view.stopLoading(); } catch (Exception ignored) {}
+                    if (root != null) root.removeView(view);
+                    try { view.setWebViewClient(null); view.setWebChromeClient(null); } catch (Exception ignored) {}
+                    view.destroy();
+                }
+                webView = null;
+                createWebView();
+                showError("بخش نمایش برنامه متوقف شد؛ دوباره تلاش کن تا با یک نمونه تازه راه‌اندازی شود.");
                 return true;
             }
         });

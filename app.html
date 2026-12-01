@@ -2805,7 +2805,8 @@ async function addConversationMember(chatId){
   const unique=[...new Map(items.map(x=>[x.profile.id,x])).values()];
   contactHost.innerHTML=unique.length?unique.map(x=>'<div class="setting-row" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span><b>'+esc(x.contact.name||x.profile.display_name||'کاربر')+'</b><small class="subtle" style="display:block">'+esc(x.profile.username?'@'+x.profile.username:'عضو ایرانگرام')+'</small></span><button type="button" class="tiny" data-add-member="'+esc(x.profile.id)+'">افزودن</button></div>').join(''):'<p class="subtle">از مخاطبین گوشی هنوز حسابی پیدا نشد. اگر مخاطبت حساب دارد، باید با همان شماره در پروفایلش ثبت‌نام کرده باشد.</p>';
  };
- $('#loadMemberPhoneContacts').onclick=()=>{requestIranGramPhoneContacts();setTimeout(renderMemberContacts,900);};
+ window.renderIranGramMemberContactResults=renderMemberContacts;
+ $('#loadMemberPhoneContacts').onclick=()=>{contactHost.innerHTML='<p class="subtle">در حال دریافت مخاطبین گوشی…</p>';requestIranGramPhoneContacts();};
  renderMemberContacts();
  $('#findConversationMember').onclick=search;
  results.onclick=async e=>{
@@ -3508,6 +3509,7 @@ async function lookupIranGramPhoneContacts(){
  if(error){console.warn('Contact matching failed:',error.message);toast('پیدا کردن حساب‌های مخاطبین ناموفق بود: '+error.message);renderPhoneContacts();return}
  for(const row of data||[]){const key=normalizeIranGramPhone(row.matched_phone);if(!iranGramContactMatches.has(key))iranGramContactMatches.set(key,[]);iranGramContactMatches.get(key).push(row)}
  renderPhoneContacts();
+ if(typeof window.renderIranGramMemberContactResults==='function')window.renderIranGramMemberContactResults();
 }
 function requestIranGramPhoneContacts(){
  if(window.IranGramAndroid?.requestContacts){window.IranGramAndroid.requestContacts();return}

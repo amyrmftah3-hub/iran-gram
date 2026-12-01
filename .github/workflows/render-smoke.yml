@@ -64,6 +64,18 @@ jobs:
                   return r.width > 0 && r.height > 0 && getComputedStyle(el).display !== 'none';
                 });
                 if (!visible) throw new Error('App interface is not visible');
+                const themeProbe = await page.evaluate(() => {
+                  const previous = state.profile.theme;
+                  state.profile.theme = 'light'; render();
+                  const light = { body: getComputedStyle(document.body).backgroundColor, app: getComputedStyle(document.querySelector('#app')).backgroundColor, input: getComputedStyle(document.querySelector('#messageInput')).colorScheme };
+                  state.profile.theme = 'dark'; render();
+                  const dark = { body: getComputedStyle(document.body).backgroundColor, app: getComputedStyle(document.querySelector('#app')).backgroundColor, input: getComputedStyle(document.querySelector('#messageInput')).colorScheme };
+                  state.profile.theme = previous; render();
+                  return { light, dark };
+                });
+                if (themeProbe.light.body === themeProbe.dark.body || themeProbe.light.app === themeProbe.dark.app || themeProbe.light.input !== 'light' || themeProbe.dark.input !== 'dark') {
+                  throw new Error('Light/dark theme toggle is inconsistent: ' + JSON.stringify(themeProbe));
+                }
                 const inboxFilter = await page.evaluate(() => ({ filter: state.filter, activeTab: document.querySelector('.filter.active')?.dataset.filter || '' }));
                 if (inboxFilter.filter !== 'all' || inboxFilter.activeTab !== 'all') throw new Error('Saved archive filter hid the main inbox on startup: ' + JSON.stringify(inboxFilter));
                 const storyStripVisible = await page.locator('#storyStrip').isVisible().catch(() => false);

@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b8fd3">
-<meta name="application-version" content="1.3.20">
+<meta name="application-version" content="1.3.21">
 <title>ایرانگرام | پیام‌رسان ایرانی</title>
 <style>
 :root{--blue:#168acd;--blue2:#087fbd;--bg:#e9f1f6;--panel:#fff;--text:#17212b;--muted:#71808f;--line:#e6edf2;--chat:#dcecf4;--bubble:#fff;--mine:#d9fdd3;--shadow:0 5px 24px #0a3a5510}
@@ -1971,9 +1971,9 @@ async function updateMyPresence(isOnline=true){
 
 function authModal(){
  if(!supabaseClient){showModal('اتصال اینترنت', '<p>کتابخانه ورود آنلاین بارگذاری نشد. اتصال را بررسی کن و دوباره تلاش کن.</p><div class="modalactions"><button class="secondary" data-close>بستن</button><button class="primary" id="retryOnlineSdk">تلاش دوباره</button></div>');$('#retryOnlineSdk').onclick=()=>{closeModal();startIranGramOnline(true)};return}
- showModal('ورود به ایرانگرام',`<p class="subtle">با ایمیل و رمز عبور وارد شو. برای ساخت حساب جدید، شماره موبایلت را هم وارد کن تا مخاطبینت بتوانند پیدایت کنند. فعلاً تأیید شماره با پیامک فعال نیست.</p><label>ایمیل</label><input id="authEmail" type="email" autocomplete="email" placeholder="name@example.com"><label>شماره موبایل</label><input id="authPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="مثلاً 09123456789"><label>رمز عبور</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="حداقل ۶ کاراکتر"><div class="modalactions"><button class="secondary" data-close>بعداً</button><button class="secondary" id="signUpBtn">ساخت حساب</button><button class="primary" id="signInBtn">ورود</button></div><p class="subtle" id="authHint" role="status"></p>`);
- $('#signInBtn').onclick=async()=>{const email=$('#authEmail').value.trim(),password=$('#authPassword').value,phone=$('#authPhone').value.trim();if(!email||!password){$('#authHint').textContent='ایمیل و رمز عبور را وارد کن.';return}const {error}=await supabaseClient.auth.signInWithPassword({email,password});if(error){$('#authHint').textContent=error.message;return}closeModal();await startOnline();if(phone){try{const normalized=normalizeIranGramPhone(phone);if(normalized.length<7||normalized.length>15)throw new Error('شماره موبایل معتبر نیست.');await supabaseClient.auth.updateUser({data:{phone:normalized}});await saveMyPhoneToProfile(normalized);toast('شماره موبایل ذخیره شد.')}catch(e){toast('ورود انجام شد، اما ذخیره شماره ناموفق بود: '+(e.message||''))}}};
- $('#signUpBtn').onclick=async()=>{const email=$('#authEmail').value.trim(),password=$('#authPassword').value,phone=$('#authPhone').value.trim(),normalized=normalizeIranGramPhone(phone);if(!email||password.length<6||normalized.length<7||normalized.length>15){$('#authHint').textContent='ایمیل معتبر، شماره موبایل و رمز حداقل ۶ کاراکتری وارد کن.';return}const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{name:email.split('@')[0],phone:normalized}}});$('#authHint').textContent=error?error.message:(data.session?'حساب ساخته شد.':'حساب ساخته شد؛ ایمیلت را برای تأیید بررسی کن.');if(data.session){closeModal();await startOnline();try{await saveMyPhoneToProfile(normalized)}catch(e){toast('حساب ساخته شد، اما ذخیره شماره ناموفق بود: '+(e.message||''))}}};
+ showModal('ورود به ایرانگرام',`<p class="subtle">با ایمیل و رمز عبور وارد شو یا حساب تازه بساز. برای پیدا کردن مخاطبین، فقط اجازه دسترسی به دفترچه تلفن گوشی لازم است؛ وارد کردن شماره موبایل اجباری نیست.</p><label>ایمیل</label><input id="authEmail" type="email" autocomplete="email" placeholder="name@example.com"><label>رمز عبور</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="حداقل ۶ کاراکتر"><div class="modalactions"><button class="secondary" data-close>بعداً</button><button class="secondary" id="signUpBtn">ساخت حساب</button><button class="primary" id="signInBtn">ورود</button></div><p class="subtle" id="authHint" role="status"></p>`);
+ $('#signInBtn').onclick=async()=>{const email=$('#authEmail').value.trim(),password=$('#authPassword').value;if(!email||!password){$('#authHint').textContent='ایمیل و رمز عبور را وارد کن.';return}const {error}=await supabaseClient.auth.signInWithPassword({email,password});if(error){$('#authHint').textContent=error.message;return}closeModal();await startOnline()};
+ $('#signUpBtn').onclick=async()=>{const email=$('#authEmail').value.trim(),password=$('#authPassword').value;if(!email||password.length<6){$('#authHint').textContent='ایمیل معتبر و رمز حداقل ۶ کاراکتری وارد کن.';return}const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{name:email.split('@')[0]}}});$('#authHint').textContent=error?error.message:(data.session?'حساب ساخته شد.':'حساب ساخته شد؛ ایمیلت را برای تأیید بررسی کن.');if(data.session){closeModal();await startOnline()}};
 }
 let storyRows=[],storyRealtimeChannel=null;
 function renderStories(){
@@ -2761,7 +2761,7 @@ function newChat(){
 async function addConversationMember(chatId){
  const chat=state.chats.find(x=>x.id===chatId);
  if(!remoteMode||!currentUser||!chat?.remote||chat.memberRole!=='owner'){toast('فقط مالک گروه یا کانال می‌تواند اعضا را مدیریت کند');return}
- showModal('مدیریت اعضا','<p class="subtle">مالک می‌تواند اعضا را به مدیر تبدیل کند یا دسترسی آن‌ها را بردارد.</p><div id="conversationMemberList" class="settings-list"><p class="subtle">در حال دریافت اعضا…</p></div><hr><label>افزودن عضو با نام کاربری</label><input id="memberLookup" placeholder="مثلاً @username"><div id="memberResults" style="margin-top:12px"></div><div class="modalactions"><button class="secondary" data-close>بستن</button><button class="primary" id="findConversationMember">جست‌وجو</button></div>');
+ showModal('مدیریت اعضا','<p class="subtle">برای افزودن عضو از مخاطبین گوشی اجازه دسترسی بده؛ شماره‌نویسی لازم نیست. می‌توانی با نام کاربری هم جست‌وجو کنی.</p><div id="conversationMemberList" class="settings-list"><p class="subtle">در حال دریافت اعضا…</p></div><hr><button type="button" class="secondary" id="loadMemberPhoneContacts">📱 انتخاب از مخاطبین گوشی</button><div id="memberContactResults" style="max-height:28vh;overflow:auto;margin-top:8px"></div><hr><label>جست‌وجو با نام کاربری (اختیاری)</label><input id="memberLookup" placeholder="مثلاً @username"><div id="memberResults" style="margin-top:12px"></div><div class="modalactions"><button class="secondary" data-close>بستن</button><button class="primary" id="findConversationMember">جست‌وجو</button></div>');
  const list=$('#conversationMemberList'),results=$('#memberResults');
  const refresh=async()=>{
   list.innerHTML='<p class="subtle">در حال دریافت اعضا…</p>';
@@ -2778,7 +2778,7 @@ async function addConversationMember(chatId){
    const profile=byId.get(m.user_id)||{},name=profile.display_name||profile.username||'کاربر';
    const roleLabel=m.role==='owner'?'مالک':m.role==='admin'?'مدیر':'عضو';
    const controls=m.role==='owner'?'':('<button type="button" class="tiny" data-member-role="'+(m.role==='admin'?'member':'admin')+'" data-member-user="'+esc(m.user_id)+'">'+(m.role==='admin'?'عزل مدیر':'ارتقا به مدیر')+'</button><button type="button" class="tiny" data-remove-member="'+esc(m.user_id)+'">حذف</button>');
-   return '<div class="setting-row" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div style="min-width:0"><b>'+esc(name)+'</b><small class="subtle" style="display:block">'+(profile.username?'@'+esc(profile.username):'')+' · '+roleLabel+'</small></div><div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">'+controls+'</div></div>';
+   return '<div class="setting-row" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><button type="button" data-open-member-profile="'+esc(m.user_id)+'" style="flex:1;min-width:0;text-align:right;background:transparent;color:inherit;padding:5px"><b>'+esc(name)+'</b><small class="subtle" style="display:block">'+(profile.username?'@'+esc(profile.username):'')+' · '+roleLabel+' · مشاهده پروفایل</small></button><div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">'+controls+'</div></div>';
   }).join('')||'<p class="subtle">هنوز عضوی وجود ندارد.</p>';
  };
  const search=async()=>{
@@ -2793,6 +2793,20 @@ async function addConversationMember(chatId){
   }
   results.innerHTML=(users||[]).map(u=>'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)"><span><b>'+esc(u.display_name||'کاربر')+'</b><small class="subtle"> @'+esc(u.username||'')+'</small></span><button type="button" class="secondary" data-add-member="'+esc(u.id)+'">افزودن</button></div>').join('')||'<p class="subtle">کاربری پیدا نشد.</p>';
  };
+ const contactHost=$('#memberContactResults');
+ const renderMemberContacts=()=>{
+  if(!contactHost)return;
+  if(!iranGramPhoneContacts.length){contactHost.innerHTML='<p class="subtle">برای دیدن مخاطبین، دکمه بالا را بزن.</p>';return}
+  const items=[];
+  for(const c of iranGramPhoneContacts){
+   const matches=iranGramContactMatches.get(normalizeIranGramPhone(c.phone))||[];
+   for(const p of matches)items.push({contact:c,profile:p});
+  }
+  const unique=[...new Map(items.map(x=>[x.profile.id,x])).values()];
+  contactHost.innerHTML=unique.length?unique.map(x=>'<div class="setting-row" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span><b>'+esc(x.contact.name||x.profile.display_name||'کاربر')+'</b><small class="subtle" style="display:block">'+esc(x.profile.username?'@'+x.profile.username:'عضو ایرانگرام')+'</small></span><button type="button" class="tiny" data-add-member="'+esc(x.profile.id)+'">افزودن</button></div>').join(''):'<p class="subtle">از مخاطبین گوشی هنوز حسابی پیدا نشد. اگر مخاطبت حساب دارد، باید با همان شماره در پروفایلش ثبت‌نام کرده باشد.</p>';
+ };
+ $('#loadMemberPhoneContacts').onclick=()=>{requestIranGramPhoneContacts();setTimeout(renderMemberContacts,900);};
+ renderMemberContacts();
  $('#findConversationMember').onclick=search;
  results.onclick=async e=>{
   const button=e.target.closest('[data-add-member]');if(!button)return;
@@ -2802,6 +2816,8 @@ async function addConversationMember(chatId){
   results.innerHTML='';$('#memberLookup').value='';await refresh();toast('عضو اضافه شد');
  };
  list.onclick=async e=>{
+  const profileButton=e.target.closest('[data-open-member-profile]');
+  if(profileButton){showConversationMemberProfile(profileButton.dataset.openMemberProfile);return}
   const roleButton=e.target.closest('[data-member-role]');
   const removeButton=e.target.closest('[data-remove-member]');
   if(roleButton){
@@ -2827,7 +2843,8 @@ async function showConversationMemberProfile(userId){
  if(error||!data){toast('پروفایل این عضو در دسترس نیست.');return}
  const name=data.display_name||data.username||'کاربر ایرانگرام';
  const avatar=data.avatar_url?'<img src="'+esc(data.avatar_url)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">'+esc(''):esc(Array.from(name)[0]||'ک');
- showModal('پروفایل عضو','<div style="text-align:center;padding:10px"><div style="width:88px;height:88px;margin:0 auto 10px;border-radius:50%;overflow:hidden;background:var(--panel);display:grid;place-items:center;font-size:32px">'+avatar+'</div><h3 style="margin:0 0 6px">'+esc(name)+'</h3>'+(data.username?'<div class="subtle" dir="ltr">@'+esc(data.username)+'</div>':'')+'<p style="white-space:pre-wrap;line-height:1.8">'+esc(data.bio||'هنوز بیویی ننوشته.')+'</p></div><div class="modalactions"><button class="secondary" data-close>بستن</button></div>');
+ showModal('پروفایل عضو','<div style="text-align:center;padding:10px"><div style="width:88px;height:88px;margin:0 auto 10px;border-radius:50%;overflow:hidden;background:var(--panel);display:grid;place-items:center;font-size:32px">'+avatar+'</div><h3 style="margin:0 0 6px">'+esc(name)+'</h3>'+(data.username?'<div class="subtle" dir="ltr">@'+esc(data.username)+'</div>':'')+'<p style="white-space:pre-wrap;line-height:1.8">'+esc(data.bio||'هنوز بیویی ننوشته.')+'</p></div><div class="modalactions"><button class="secondary" data-close>بستن</button><button class="primary" id="memberOpenPrivateChat">پیام خصوصی</button></div>');
+ const chatButton=$('#memberOpenPrivateChat');if(chatButton)chatButton.onclick=async()=>{chatButton.disabled=true;const {data:conversationId,error}=await supabaseClient.rpc('create_private_conversation',{p_target_user_id:userId});if(error||!conversationId){chatButton.disabled=false;toast('باز کردن گفت‌وگوی خصوصی ناموفق بود: '+(error?.message||'خطای سرور'));return}closeModal();await loadOnlineChats();const privateChat=state.chats.find(x=>String(x.id)===String(conversationId)||x.recipientUserId===userId);if(privateChat)openChat(privateChat.id);else toast('گفت‌وگو ساخته شد؛ فهرست را تازه‌سازی کن.')};
 }
 document.addEventListener('click',e=>{const author=e.target.closest('[data-user-profile]');if(author){e.preventDefault();showConversationMemberProfile(author.dataset.userProfile)}});
 async function conversationProfileModal(chat){

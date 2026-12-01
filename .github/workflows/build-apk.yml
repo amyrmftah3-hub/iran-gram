@@ -21,7 +21,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validate embedded app JavaScript
+      - name: Validate embedded app JavaScript and theme integrity
         run: |
           python3 - <<'PY'
           import re
@@ -33,6 +33,20 @@ jobs:
           Path('/tmp/iran-gram-inline.js').write_text('\n'.join(scripts), encoding='utf-8')
           PY
           node --check /tmp/iran-gram-inline.js
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path('app.html').read_text(encoding='utf-8')
+          gradle = Path('app/build.gradle').read_text(encoding='utf-8')
+          assert 'content="1.3.22"' in html, 'app.html version metadata is stale'
+          assert "versionName '1.3.22'" in gradle and 'versionCode 44' in gradle, 'Android version metadata is stale'
+          assert 'iranGramThemeAuditFix' in html and 'body:not(.dark)' in html and 'color-scheme:light' in html, 'light theme regression: theme override missing'
+          ids = re.findall(r'\\bid=["\\']([^"\\']+)["\\']', html)
+          duplicates = sorted({item for item in ids if ids.count(item) > 1})
+          if duplicates:
+              raise SystemExit('Duplicate static HTML ids: ' + ', '.join(duplicates))
+          print('Version, theme and static ID checks passed.')
+          PY
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -87,15 +101,15 @@ jobs:
         if: env.SIGNING_AVAILABLE == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.21-build-${{ github.run_number }}
-          name: IranGram 1.3.21 (build ${{ github.run_number }})
+          tag_name: v1.3.22-build-${{ github.run_number }}
+          name: IranGram 1.3.22 (build ${{ github.run_number }})
           make_latest: true
           draft: false
           prerelease: false
           body: |
-            IranGram 1.3.21 for Android.
+            IranGram 1.3.22 for Android.
 
-            Version code: 43
+            Version code: 44
 
             - Telegram-inspired light and dark interface
             - Phone number is no longer required at signup

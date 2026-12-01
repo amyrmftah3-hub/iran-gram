@@ -87,17 +87,18 @@ jobs:
         if: env.SIGNING_AVAILABLE == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.19-build-${{ github.run_number }}
-          name: IranGram 1.3.19 (build ${{ github.run_number }})
+          tag_name: v1.3.20-build-${{ github.run_number }}
+          name: IranGram 1.3.20 (build ${{ github.run_number }})
           make_latest: true
           draft: false
           prerelease: false
           body: |
-            IranGram 1.3.19 for Android.
+            IranGram 1.3.20 for Android.
 
-            Version code: 41
+            Version code: 42
 
-            - Telegram-inspired dark interface
+            - Telegram-inspired light and dark interface
+            - Online APK update checker with version-code validation
             - Bot command shortcuts and mini-games
             - App interface bundled inside the APK
             - Online messaging and media require an internet connection

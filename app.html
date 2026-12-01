@@ -1621,6 +1621,8 @@ html,body{background:#0e1621;color:var(--text);font-family:Tahoma,Arial,sans-ser
 </style>
 
 <style id="iranGramThemeAuditFix">
+/* Hide Stories: this feature was disabled to keep the chat list clean and stable. */
+#storyStrip,.stories{display:none!important;height:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important}
 /* One consistent palette for both Telegram-like themes. */
 body.dark{
  color-scheme:dark!important;
@@ -2334,7 +2336,7 @@ async function startOnline(){
   if(joinError){toast('پیوستن با لینک دعوت ناموفق بود: '+joinError.message)}
   else{await loadOnlineChats();const invitedChat=state.chats.find(x=>String(x.id)===String(joinedConversationId));if(invitedChat){openChat(invitedChat.id);toast('با موفقیت به '+invitedChat.name+' پیوستی')}else toast('عضویت انجام شد؛ فهرست گفتگوها را تازه کن')}
  }
- await loadStories();setupStoryRealtime();
+ // Stories are disabled in this release; skip story network subscriptions.
  
  await setupCallRealtime();
  if(activityHeartbeat)clearInterval(activityHeartbeat);

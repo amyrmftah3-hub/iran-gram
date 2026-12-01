@@ -2245,6 +2245,13 @@ async function startOnline(){
  presenceHeartbeat=setInterval(()=>{if(document.visibilityState==='visible')updateMyPresence(true)},45000);
  const myProfile=profileResult.data;if(myProfile){state.profile.name=myProfile.display_name||state.profile.name;state.profile.bio=myProfile.bio||'';state.profile.username=myProfile.username||'';state.profile.avatar_url=myProfile.avatar_url||'';save()}
  await loadOnlineChats();
+ const inviteToken=new URLSearchParams(location.search).get('invite');
+ if(inviteToken&&!window.igInviteHandled){
+  window.igInviteHandled=true;
+  const {data:joinedConversationId,error:joinError}=await supabaseClient.rpc('join_conversation_by_invite_token',{p_token:inviteToken});
+  if(joinError){toast('پیوستن با لینک دعوت ناموفق بود: '+joinError.message)}
+  else{await loadOnlineChats();const invitedChat=state.chats.find(x=>String(x.id)===String(joinedConversationId));if(invitedChat){openChat(invitedChat.id);toast('با موفقیت به '+invitedChat.name+' پیوستی')}else toast('عضویت انجام شد؛ فهرست گفتگوها را تازه کن')}
+ }
  await loadStories();setupStoryRealtime();
  
  await setupCallRealtime();
@@ -2866,7 +2873,7 @@ async function conversationSettingsModal(chat){
  ]);
  const prefs=prefsResult.data,memberCount=memberCountResult.count;
  const canDeleteConversation=isOwner&&!isPrivate&&chat.id!=='e39f6339-049e-462a-8bbe-c9bfaff04278';
- const memberArea=!isPrivate?'<div class="settings-card"><h4>اعضا و مدیریت</h4><p>تعداد اعضا: '+(memberCount??'—')+'</p><button class="setting-row" id="csAddMember"><span>افزودن عضو</span><b>›</b></button><button class="setting-row" id="csMembers"><span>مشاهده اعضا</span><b>›</b></button>'+(canDeleteConversation?'<button class="setting-row" id="csDeleteConversation" style="color:#ff6577"><span>🗑️ حذف دائمی '+(chat.type==='channels'?'کانال':'گروه')+'</span><b>›</b></button>':'')+'</div>':'';
+ const memberArea=!isPrivate?'<div class="settings-card"><h4>اعضا و مدیریت</h4><p>تعداد اعضا: '+(memberCount??'—')+'</p><button class="setting-row" id="csAddMember"><span>افزودن عضو</span><b>›</b></button><button class="setting-row" id="csMembers"><span>مشاهده اعضا</span><b>›</b></button>'+(isOwner?'<button class="setting-row" id="csInviteLink"><span>🔗 ساخت و کپی لینک دعوت</span><b>›</b></button>':'')+(canDeleteConversation?'<button class="setting-row" id="csDeleteConversation" style="color:#ff6577"><span>🗑️ حذف دائمی '+(chat.type==='channels'?'کانال':'گروه')+'</span><b>›</b></button>':'')+'</div>':'';
  showModal('تنظیمات '+(chat.type==='channels'?'کانال':chat.type==='groups'?'گروه':'گفت‌وگو'),
  '<div class="settings-card"><h4>'+(isPrivate?'تنظیمات شخصی گفتگو':'مشخصات '+(chat.type==='channels'?'کانال':'گروه'))+'</h4>'+
  (isOwner&&!isPrivate?'<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px"><div id="csAvatarPreview" style="width:68px;height:68px;border-radius:50%;overflow:hidden;background:var(--panel);display:grid;place-items:center;font-size:30px">'+(chat.avatarUrl?'<img src="'+esc(chat.avatarUrl)+'" alt="" style="width:100%;height:100%;object-fit:cover">':esc(chat.avatar||chat.name?.[0]||'گ'))+'</div><div style="flex:1"><b>عکس '+(chat.type==='channels'?'کانال':'گروه')+'</b><p class="subtle" style="margin:4px 0">JPG، PNG یا WEBP تا ۵ مگابایت</p><input id="csAvatarFile" type="file" accept="image/jpeg,image/png,image/webp"></div></div><label>نام</label><input id="csTitle" maxlength="80" value="'+esc(chat.name)+'"><label>توضیحات</label><textarea id="csDescription" maxlength="500">'+esc(chat.description||'')+'</textarea><label>نام کاربری عمومی (اختیاری)</label><input id="csUsername" maxlength="32" value="'+esc(chat.username||'')+'" placeholder="my_channel"><label class="setting-toggle"><span><b>لینک عمومی</b><small>قابل جست‌وجو شدن با نام کاربری</small></span><input id="csPublic" type="checkbox" '+(chat.isPublic?'checked':'')+'><i></i></label><button class="primary" id="csSaveInfo">ذخیره مشخصات</button>':'<p>'+esc(chat.description||'برای این گفتگو توضیحی ثبت نشده است.')+'</p>')+
@@ -2908,11 +2915,20 @@ async function conversationSettingsModal(chat){
   chat.muted=payload.muted;closeModal();toast('تنظیمات شخصی ذخیره شد');
  };
  const add=$('#csAddMember');if(add)add.onclick=()=>addConversationMember(chat.id);
+ const inviteButton=$('#csInviteLink');if(inviteButton)inviteButton.onclick=async()=>{
+  inviteButton.disabled=true;inviteButton.querySelector('span').textContent='در حال ساخت لینک…';
+  const {data:token,error}=await supabaseClient.rpc('get_conversation_invite_token',{p_conversation_id:chat.id});
+  if(error||!token){inviteButton.disabled=false;inviteButton.querySelector('span').textContent='🔗 ساخت و کپی لینک دعوت';toast('ساخت لینک دعوت ناموفق بود: '+(error?.message||'خطای سرور'));return}
+  const link='https://amyrmftah3-hub.github.io/iran-gram/app.html?invite='+encodeURIComponent(token);
+  try{await navigator.clipboard.writeText(link);toast('لینک دعوت کپی شد؛ برای دوستانت بفرست.')}
+  catch(e){showModal('لینک دعوت','<p class="subtle">این لینک را برای پیوستن به '+esc(chat.name)+' بفرست:</p><input id="igInviteLinkValue" readonly value="'+esc(link)+'" style="width:100%;direction:ltr"><div class="modalactions"><button class="secondary" data-close>بستن</button><button class="primary" id="igCopyInviteLink">کپی لینک</button></div>');$('#igCopyInviteLink').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('لینک کپی شد');closeModal()}catch(_){$('#igInviteLinkValue').select();toast('لینک را کپی کن')}}}
+  inviteButton.disabled=false;inviteButton.querySelector('span').textContent='🔗 ساخت و کپی لینک دعوت';
+ };
  const members=$('#csMembers');if(members)members.onclick=async()=>{
   const {data:membersData,error}=await supabaseClient.from('conversation_members').select('user_id,role').eq('conversation_id',chat.id);
   if(error){toast('دریافت اعضا ناموفق بود: '+error.message);return}
   const ids=(membersData||[]).map(m=>m.user_id);const {data:profilesData}=ids.length?await supabaseClient.from('profiles').select('id,display_name,username').in('id',ids):{data:[]};const profileMap=new Map((profilesData||[]).map(p=>[p.id,p]));
-  showModal('اعضای '+esc(chat.name),(membersData||[]).map(m=>{const p=profileMap.get(m.user_id)||{};return '<div class="setting-row"><span><b>'+esc(p.display_name||'کاربر')+'</b><small>@'+esc(p.username||'')+' · '+esc(m.role)+'</small></span>'+(isOwner&&m.role!=='owner'?'<button class="secondary" data-remove-member="'+esc(m.user_id)+'">حذف</button>':'')+'</div>'}).join('')+'<div class="modalactions"><button class="secondary" data-close>بستن</button></div>');
+  showModal('اعضای '+esc(chat.name),(membersData||[]).map(m=>{const p=profileMap.get(m.user_id)||{};return '<div class="setting-row"><button type="button" data-user-profile="'+esc(m.user_id)+'" style="flex:1;text-align:right;background:transparent;color:inherit;padding:5px"><b>'+esc(p.display_name||'کاربر')+'</b><small style="display:block">@'+esc(p.username||'')+' · '+esc(m.role)+' · مشاهده پروفایل</small></button>'+(isOwner&&m.role!=='owner'?'<button class="secondary" data-remove-member="'+esc(m.user_id)+'">حذف</button>':'')+'</div>'}).join('')+'<div class="modalactions"><button class="secondary" data-close>بستن</button></div>');
   $('#modal').querySelectorAll('[data-remove-member]').forEach(b=>b.onclick=async()=>{if(!confirm('این عضو از گفتگو حذف شود؟'))return;const {error}=await supabaseClient.from('conversation_members').delete().eq('conversation_id',chat.id).eq('user_id',b.dataset.removeMember);if(error){toast('حذف عضو ناموفق بود: '+error.message);return}b.closest('.setting-row').remove();toast('عضو حذف شد')});
  };
  const deleteConversationButton=$('#csDeleteConversation');

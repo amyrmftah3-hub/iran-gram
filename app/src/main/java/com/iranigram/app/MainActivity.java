@@ -396,9 +396,20 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void checkForUpdates() {
-            String currentUrl = webView == null ? "" : String.valueOf(webView.getUrl());
-            if (!currentUrl.startsWith("https://appassets.androidplatform.net/assets/")) return;
-            updateExecutor.execute(() -> fetchLatestRelease());
+            // JavascriptInterface methods run on a WebView bridge thread.
+            // Read WebView state only on the UI thread to avoid Java bridge exceptions.
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || webView == null) return;
+                String currentUrl = String.valueOf(webView.getUrl());
+                if (!currentUrl.startsWith("https://appassets.androidplatform.net/assets/")) return;
+                try {
+                    if (!updateExecutor.isShutdown()) {
+                        updateExecutor.execute(() -> fetchLatestRelease());
+                    }
+                } catch (RuntimeException error) {
+                    android.util.Log.w("IranGramUpdater", "Could not queue update check", error);
+                }
+            });
         }
 
         @JavascriptInterface

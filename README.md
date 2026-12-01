@@ -5,11 +5,11 @@
 ## وضعیت فعلی اندروید
 
 - شناسه بسته: `com.amyrmftah3.irangram`
-- نسخه کد: `1.3.20` (versionCode: `42`)
+- نسخه کد: `1.3.22` (versionCode: `44`)
 - `compileSdk: 35` و `targetSdk: 34`
 - گردش‌کار GitHub Actions، کد JavaScript توکار `app.html` را با `node --check` بررسی می‌کند و APK آزمایشی و APK نسخه Release امضاشده می‌سازد.
-- فایل‌ها به‌صورت Artifact در صفحه اجرای گردش‌کار نگه‌داری می‌شوند (۳۰ روز)؛ این مخزن فعلاً GitHub Release دائمی ندارد.
-- نسخه وب: https://amyrmftah3-hub.github.io/iran-gram/app.html?v=1.3.20
+- فایل‌ها به‌صورت Artifact در صفحه اجرای گردش‌کار نگه‌داری می‌شوند (۳۰ روز)؛ آخرین APK امضاشده در بخش GitHub Releases منتشر می‌شود.
+- نسخه وب: https://amyrmftah3-hub.github.io/iran-gram/app.html?v=1.3.22
 - لینک اجرای ساخت: https://github.com/amyrmftah3-hub/iran-gram/actions/workflows/build-apk.yml
 
 کلید امضای Android باید فقط در GitHub Actions Secrets نگه‌داری شود:
@@ -17,6 +17,8 @@
 هرگز keystore یا رمز آن را در مخزن عمومی قرار ندهید.
 
 ## وضعیت آزمون و موارد باقی‌مانده
+
+ساخت APK و بررسی نحوی JavaScript به‌تنهایی تست کامل روی دستگاه نیست. نسخه فعلی همچنان از پوسته Android WebView با رابط وبِ بسته‌بندی‌شده استفاده می‌کند؛ پیام‌رسان کاملاً Native نیست.
 
 موفقیت build و بررسی نحوی JavaScript به‌تنهایی به معنی آماده‌بودن پیام‌رسان نیست. پیش از انتشار عمومی باید این موارد با دو حساب مستقل و دست‌کم دو دستگاه واقعی آزموده و نتیجه ثبت شود:
 

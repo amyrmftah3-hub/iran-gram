@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
     private static final String NOTIFICATION_CHANNEL_ID = "irangram_messages";
     private int nextNotificationId = 1000;
     private static final int FILE_CHOOSER_REQUEST = 42;
-    private static final String APP_URL = "https://appassets.androidplatform.net/assets/app.html?v=1.3.24";
+    private static final String APP_URL = "https://appassets.androidplatform.net/assets/app.html?v=1.3.25";
     private static final String RELEASE_API = "https://api.github.com/repos/amyrmftah3-hub/iran-gram/releases/latest";
     private static final String RELEASE_DOWNLOAD_PREFIX = "https://github.com/amyrmftah3-hub/iran-gram/releases/download/";
     private static final String UPDATE_PREFS = "irangram_updates";

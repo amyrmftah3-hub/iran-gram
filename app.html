@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b8fd3">
-<meta name="application-version" content="1.3.24">
+<meta name="application-version" content="1.3.25">
 <title>ایرانگرام | پیام‌رسان ایرانی</title>
 <style>
 :root{--blue:#168acd;--blue2:#087fbd;--bg:#e9f1f6;--panel:#fff;--text:#17212b;--muted:#71808f;--line:#e6edf2;--chat:#dcecf4;--bubble:#fff;--mine:#d9fdd3;--shadow:0 5px 24px #0a3a5510}
@@ -1703,6 +1703,11 @@ body.dark .msg{color:#edf3f8!important}
 body.dark .msg.mine{color:#fff!important}
 </style>
 
+<style id="iranGramReadReceiptStyles">
+.msgmeta .read-receipt{font-size:12px;letter-spacing:-2px;color:#8b9aa7;white-space:nowrap}
+.msgmeta .read-receipt.is-read{color:#3390ec}
+.msgmeta .channel-view-count{font-size:11px;color:#8b9aa7;white-space:nowrap;margin-inline-start:3px}
+</style>
 </head>
  
 <body>
@@ -2015,7 +2020,7 @@ function renderMessages(){
    ${m.reply?(()=>{const replied=c.messages.find(x=>x.id===m.reply);return replied?`<div class="reply-quote" style="border-right:3px solid #3390ec;padding:5px 8px;margin-bottom:7px;background:#3390ec18;border-radius:6px;font-size:11px;color:inherit"><b>پاسخ به پیام</b><div>${esc(String(replied.text||'').slice(0,100))}</div></div>`:''})():''}
    <p>${renderMessageContent(m)}</p>
    ${c.type==="channels"||c.type==="groups"||c.isBot?(m.senderId?`<button type="button" class="channel-author" data-user-profile="${esc(m.senderId)}" style="display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;padding:2px 0;color:inherit;font:inherit;cursor:pointer">${m.senderAvatarUrl?`<img src="${esc(m.senderAvatarUrl)}" alt="" style="width:22px;height:22px;object-fit:cover;border-radius:50%">`:''}${esc(m.senderName||(m.mine?currentDisplayName:"کاربر"))}</button>`:`<span class="channel-author">${esc(m.senderName||(m.mine?currentDisplayName:"بات"))}</span>`):(m.mine?`<span class="msg-signature">— ${esc(m.senderName||currentDisplayName)}</span>`:"")}
-   <div class="msgmeta"><span>${esc(m.time||'')}</span>${m.sendStatus?'<span class="media-send-status">'+esc(m.sendStatus)+'</span>':''}${m.mine&&!m.sendStatus?'<span>✓✓</span>':''}</div>${m.retryFile?'<button class="tiny" data-retry-media="'+esc(m.id)+'">ارسال دوباره</button>':''}
+   <div class="msgmeta"><span>${esc(m.time||'')}</span>${m.sendStatus?'<span class="media-send-status">'+esc(m.sendStatus)+'</span>':''}${m.mine&&!m.sendStatus&&c.type!=='channels'?'<span class="read-receipt '+(Number(m.readCount||0)>0?'is-read':'')+'" title="'+(Number(m.readCount||0)>0?Number(m.readCount).toLocaleString('fa-IR')+' نفر پیام را دیدند':'ارسال شد')+'">'+(Number(m.readCount||0)>0?'✓✓':'✓')+'</span>':''}${c.type==='channels'?'<span class="channel-view-count" title="بازدید پست">👁 '+Number(m.viewCount||0).toLocaleString('fa-IR')+'</span>':''}</div>${m.retryFile?'<button class="tiny" data-retry-media="'+esc(m.id)+'">ارسال دوباره</button>':''}
    ${realRows.length?`<div class="reaction-summary" aria-label="واکنش‌های واقعی">${realRows.map(([emoji,count])=>`<button class="reaction-chip ${m.reactions?.includes(emoji)?"is-liked":""}" data-react="${m.id}" data-emoji="${emoji}" aria-pressed="${m.reactions?.includes(emoji)?"true":"false"}"><span>${emoji}</span><b>${count.toLocaleString("fa-IR")}</b></button>`).join('')}</div>`:''}
    <div class="msgactions">${["👍","❤️","😂","🔥","👏","🚀"].map(em=>`<button class="tiny reaction-btn ${m.reactions?.includes(em)?"is-liked":""}" data-react="${m.id}" data-emoji="${em}" aria-label="واکنش ${em}" aria-pressed="${m.reactions?.includes(em)?"true":"false"}">${em}</button>`).join('')}
    ${m.mine?`<button class="tiny" data-edit="${m.id}">ویرایش</button><button class="tiny" data-delete="${m.id}">حذف</button>`:''}
@@ -2041,9 +2046,9 @@ document.addEventListener('click',async e=>{
  if(error){toast(error.code==='23505'?'این پیام را قبلاً گزارش کرده‌ای.':'ثبت گزارش ناموفق بود: '+error.message);return}
  toast('گزارش ثبت شد؛ ممنون از کمکت.');
 });
-function openChat(id){const c=state.chats.find(c=>c.id===id);if(!c)return;if(c.requiresJoin&&remoteMode&&currentUser){if(c.joining)return;c.joining=true;toast('در حال عضویت در '+c.name+'…');supabaseClient.from('conversation_members').insert({conversation_id:c.id,user_id:currentUser.id,role:'member'}).then(async({error})=>{c.joining=false;if(error&&error.code!=='23505'){toast('عضویت انجام نشد: '+error.message);return}await loadOnlineChats();const joined=state.chats.find(x=>x.id===id);if(joined){joined.requiresJoin=false;openChat(id)}}).catch(error=>{c.joining=false;toast('عضویت انجام نشد: '+(error?.message||'خطای اتصال'))});return}const canCall=!!(remoteMode&&c.remote&&c.type==='people'&&!c.isBot);$('#audioCallBtn').style.display=canCall?'inline-grid':'none';$('#videoCallBtn').style.display=canCall?'inline-grid':'none';state.active=id;c.unread=0;$('#messageInput').value=String(state.drafts?.[id]||'');if(remoteMode&&c.remote&&c.type==='channels')setTimeout(()=>recordChannelActivity(c.id).catch(err=>console.warn('Channel activity failed',err)),0);save();$('#emptyState').style.display='none';$('#chatView').style.display='flex';$('#app').classList.add('chat-open');$('#headAvatar').innerHTML=avatarMarkup(c);$('#headAvatar').className='avatar '+(c.color||'');$('#headName').innerHTML=esc(c.name)+(c.verified?' <span class="verified" title="تأییدشده">✓</span>':'');$('#headStatus').textContent=c.status||'گفت‌وگوی آنلاین';renderBotKeyboard(c);renderChats();renderMessages();$('#messageInput').focus()}
+function openChat(id){const c=state.chats.find(c=>c.id===id);if(!c)return;if(c.requiresJoin&&remoteMode&&currentUser){if(c.joining)return;c.joining=true;toast('در حال عضویت در '+c.name+'…');supabaseClient.from('conversation_members').insert({conversation_id:c.id,user_id:currentUser.id,role:'member'}).then(async({error})=>{c.joining=false;if(error&&error.code!=='23505'){toast('عضویت انجام نشد: '+error.message);return}await loadOnlineChats();const joined=state.chats.find(x=>x.id===id);if(joined){joined.requiresJoin=false;openChat(id)}}).catch(error=>{c.joining=false;toast('عضویت انجام نشد: '+(error?.message||'خطای اتصال'))});return}const canCall=!!(remoteMode&&c.remote&&c.type==='people'&&!c.isBot);$('#audioCallBtn').style.display=canCall?'inline-grid':'none';$('#videoCallBtn').style.display=canCall?'inline-grid':'none';state.active=id;c.unread=0;$('#messageInput').value=String(state.drafts?.[id]||'');if(remoteMode&&c.remote)setTimeout(()=>{if(c.type==='channels'){recordChannelActivity(c.id).catch(err=>console.warn('Channel activity failed',err));recordChannelPostViews(c).catch(err=>console.warn('Channel post views failed',err))}else markChatReadReceipts(c).catch(err=>console.warn('Read receipts failed',err))},0);save();$('#emptyState').style.display='none';$('#chatView').style.display='flex';$('#app').classList.add('chat-open');$('#headAvatar').innerHTML=avatarMarkup(c);$('#headAvatar').className='avatar '+(c.color||'');$('#headName').innerHTML=esc(c.name)+(c.verified?' <span class="verified" title="تأییدشده">✓</span>':'');$('#headStatus').textContent=c.status||'گفت‌وگوی آنلاین';renderBotKeyboard(c);renderChats();renderMessages();$('#messageInput').focus()}
 function render(){renderChats();if(state.active&&activeChat()){openChatNoFocus()}const isDark=state.profile.theme==='dark';document.body.classList.toggle('dark',isDark);document.documentElement.style.colorScheme=isDark?'dark':'light'}
-function openChatNoFocus(){const c=activeChat();if(!c)return;$('#messageInput').value=String(state.drafts?.[c.id]||'');const canCall=!!(remoteMode&&c.remote&&c.type==='people'&&!c.isBot);$('#audioCallBtn').style.display=canCall?'inline-grid':'none';$('#videoCallBtn').style.display=canCall?'inline-grid':'none';$('#emptyState').style.display='none';$('#chatView').style.display='flex';$('#headAvatar').innerHTML=avatarMarkup(c);$('#headAvatar').className='avatar '+(c.color||'');$('#headName').textContent=c.name;$('#headStatus').textContent=c.status||'گفت‌وگوی آنلاین';renderBotKeyboard(c);renderMessages()}
+function openChatNoFocus(){const c=activeChat();if(!c)return;$('#messageInput').value=String(state.drafts?.[c.id]||'');const canCall=!!(remoteMode&&c.remote&&c.type==='people'&&!c.isBot);$('#audioCallBtn').style.display=canCall?'inline-grid':'none';$('#videoCallBtn').style.display=canCall?'inline-grid':'none';$('#emptyState').style.display='none';$('#chatView').style.display='flex';$('#headAvatar').innerHTML=avatarMarkup(c);$('#headAvatar').className='avatar '+(c.color||'');$('#headName').textContent=c.name;$('#headStatus').textContent=c.status||'گفت‌وگوی آنلاین';renderBotKeyboard(c);renderMessages();if(remoteMode&&c.remote){if(c.type==='channels')recordChannelPostViews(c).catch(err=>console.warn('Channel post views failed',err));else markChatReadReceipts(c).catch(err=>console.warn('Read receipts failed',err))}}
 
 let currentUser=null,currentDisplayName='کاربر',realtimeChannel=null,remoteMode=false,activityHeartbeat=null,presenceHeartbeat=null;
 async function updateMyPresence(isOnline=true){
@@ -2206,6 +2211,26 @@ async function loadOnlineChats(){
  state.chats.sort((a,b)=>{const pin=Number(!!b.pinned)-Number(!!a.pinned);if(pin)return pin;const at=Date.parse(a.messages.at(-1)?.createdAt||a.createdAt||0)||0,bt=Date.parse(b.messages.at(-1)?.createdAt||b.createdAt||0)||0;return bt-at});
  const messageIds=state.chats.flatMap(c=>c.messages.map(m=>m.id)).filter(id=>typeof id==='string'&&id.length>20);
  if(messageIds.length){
+  const {data:readRows,error:readError}=await supabaseClient.from('message_reads').select('message_id,user_id').in('message_id',messageIds);
+  if(readError)console.warn('Message read receipts unavailable',readError.message);
+  else{
+   const readsByMessage=new Map();
+   for(const row of readRows||[]){if(!readsByMessage.has(row.message_id))readsByMessage.set(row.message_id,[]);readsByMessage.get(row.message_id).push(row)}
+   for(const chat of state.chats)for(const message of chat.messages){
+    const readers=readsByMessage.get(message.id)||[];
+    message.readCount=message.mine?readers.length:0;
+    message.readByMe=readers.some(row=>row.user_id===currentUser.id);
+   }
+  }
+  const channelMessageIds=state.chats.filter(chat=>chat.type==='channels').flatMap(chat=>chat.messages.map(message=>message.id).filter(Boolean));
+  if(channelMessageIds.length){
+   const {data:viewRows,error:viewError}=await supabaseClient.rpc('get_channel_post_view_counts',{p_message_ids:channelMessageIds});
+   if(viewError)console.warn('Channel post view counts unavailable',viewError.message);
+   else{
+    const viewMap=new Map((viewRows||[]).map(row=>[row.message_id,Number(row.view_count)||0]));
+    for(const chat of state.chats)if(chat.type==='channels')for(const message of chat.messages)message.viewCount=viewMap.get(message.id)||0;
+   }
+  }
   const {data:pollRows,error:pollError}=await supabaseClient.from('message_polls').select('message_id,question,options,closed_at').in('message_id',messageIds);
   if(pollError)console.warn('Poll data unavailable',pollError.message);
   else if((pollRows||[]).length){
@@ -2247,6 +2272,32 @@ async function loadOnlineChats(){
  if(state.active)openChatNoFocus();else{$('#chatView').style.display='none';$('#emptyState').style.display='grid'}
 }
 async function recordChannelActivity(channelId){if(!remoteMode||!currentUser||!channelId)return;const {error}=await supabaseClient.rpc('record_channel_activity',{p_channel_id:channelId});if(error){console.warn('Channel activity update failed',error.message);return}const {data}=await supabaseClient.rpc('get_channel_verification_status');const status=(data||[]).find(x=>x.channel_id===channelId),c=state.chats.find(x=>x.id===channelId);if(status&&c){c.verified=status.is_verified;c.active_users_30d=status.active_users_30d;renderChats()}}
+async function markChatReadReceipts(chat){
+ if(!remoteMode||!currentUser||!chat?.remote||chat.type==='channels')return;
+ const pending=chat.messages.filter(message=>message.id&&!message.mine&&!message.readByMe);
+ if(!pending.length)return;
+ const rows=pending.map(message=>({message_id:message.id,user_id:currentUser.id}));
+ const {error}=await supabaseClient.from('message_reads').upsert(rows,{onConflict:'message_id,user_id',ignoreDuplicates:true});
+ if(error){console.warn('Mark messages read failed',error.message);return}
+ for(const message of pending)message.readByMe=true;
+}
+async function recordChannelPostViews(chat){
+ if(!remoteMode||!currentUser||!chat?.remote||chat.type!=='channels')return;
+ const allIds=chat.messages.filter(message=>message.id).map(message=>message.id);
+ const unseen=chat.messages.filter(message=>message.id&&!message.mine&&!message.viewedByMe);
+ if(unseen.length){
+  const rows=unseen.map(message=>({message_id:message.id,user_id:currentUser.id}));
+  const {error}=await supabaseClient.from('channel_post_views').upsert(rows,{onConflict:'message_id,user_id',ignoreDuplicates:true});
+  if(error){console.warn('Record channel post views failed',error.message);return}
+  for(const message of unseen)message.viewedByMe=true;
+ }
+ if(!allIds.length)return;
+ const {data,error}=await supabaseClient.rpc('get_channel_post_view_counts',{p_message_ids:allIds});
+ if(error){console.warn('Refresh channel post view counts failed',error.message);return}
+ const counts=new Map((data||[]).map(row=>[row.message_id,Number(row.view_count)||0]));
+ for(const message of chat.messages)message.viewCount=counts.get(message.id)||0;
+ if(state.active===chat.id)renderMessages();
+}
 
 async function youtubeRewardModal(){
  if(!remoteMode||!currentUser){authModal();return}
@@ -2345,7 +2396,7 @@ async function startOnline(){
  realtimeChannel=supabaseClient.channel('iran-gram-live-messages').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},payload=>{
    const m=payload.new;const c=state.chats.find(x=>x.id===m.conversation_id);if(!c||c.messages.some(x=>x.id===m.id))return;
    const isMine=m.sender_id===currentUser.id;
-   c.messages.push({id:m.id,text:m.body,senderId:m.sender_id,senderName:isMine?currentDisplayName:(!m.sender_id&&c.isBot?c.name:'کاربر'),mine:isMine,time:new Date(m.created_at).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}),reactions:[]});if(m.body==='[[ig_poll]]'){supabaseClient.from('message_polls').select('message_id,question,options,closed_at').eq('message_id',m.id).maybeSingle().then(async({data,error})=>{if(error){console.warn('Realtime poll load failed',error.message);return}if(!data)return;const {data:votes}=await supabaseClient.from('message_poll_votes').select('message_id,user_id,option_index').eq('message_id',m.id);const item=c.messages.find(x=>x.id===m.id);if(item){item.poll={question:data.question,options:Array.isArray(data.options)?data.options:[],closed_at:data.closed_at||null,votes:votes||[]};if(state.active===c.id)renderMessages()}})}if(!isMine&&(c.type==='channels'||c.type==='groups')&&m.sender_id){supabaseClient.from('profiles').select('display_name,username,avatar_url').eq('id',m.sender_id).maybeSingle().then(({data})=>{const item=c.messages.find(x=>x.id===m.id);if(item&&data){item.senderName=data.display_name||data.username||'کاربر';item.senderAvatarUrl=data.avatar_url||'';if(state.active===c.id)renderMessages()}})}
+   c.messages.push({id:m.id,text:m.body,senderId:m.sender_id,senderName:isMine?currentDisplayName:(!m.sender_id&&c.isBot?c.name:'کاربر'),mine:isMine,time:new Date(m.created_at).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}),reactions:[],readCount:0,readByMe:false});if(state.active===c.id&&!isMine){if(c.type==='channels')recordChannelPostViews(c).catch(err=>console.warn('Realtime channel view failed',err));else markChatReadReceipts(c).catch(err=>console.warn('Realtime read receipt failed',err))}if(m.body==='[[ig_poll]]'){supabaseClient.from('message_polls').select('message_id,question,options,closed_at').eq('message_id',m.id).maybeSingle().then(async({data,error})=>{if(error){console.warn('Realtime poll load failed',error.message);return}if(!data)return;const {data:votes}=await supabaseClient.from('message_poll_votes').select('message_id,user_id,option_index').eq('message_id',m.id);const item=c.messages.find(x=>x.id===m.id);if(item){item.poll={question:data.question,options:Array.isArray(data.options)?data.options:[],closed_at:data.closed_at||null,votes:votes||[]};if(state.active===c.id)renderMessages()}})}if(!isMine&&(c.type==='channels'||c.type==='groups')&&m.sender_id){supabaseClient.from('profiles').select('display_name,username,avatar_url').eq('id',m.sender_id).maybeSingle().then(({data})=>{const item=c.messages.find(x=>x.id===m.id);if(item&&data){item.senderName=data.display_name||data.username||'کاربر';item.senderAvatarUrl=data.avatar_url||'';if(state.active===c.id)renderMessages()}})}
    if(!isMine&&state.active!==c.id){c.unread=(c.unread||0)+1;const prefs=(()=>{try{return JSON.parse(localStorage.getItem('ig_settings')||'{}')}catch(e){return {}}})();const allowed=c.type==='channels'?prefs.notify_channels!==false:c.type==='groups'?prefs.notify_groups!==false:prefs.notify_private!==false;if(allowed){toast('پیام جدید از '+c.name);if(document.visibilityState!=='visible'){const title='ایرانگرام · '+c.name,body=prefs.notify_preview===false?'پیام جدید':String(m.body||'').slice(0,120);if(window.IranGramAndroid&&typeof window.IranGramAndroid.showNotification==='function'){try{window.IranGramAndroid.showNotification(title,body)}catch(notificationError){console.warn('Native notification unavailable',notificationError)}}else if('Notification' in window&&Notification.permission==='granted'){try{new Notification(title,{body})}catch(notificationError){console.warn('System notification unavailable',notificationError)}}}}}
    save();if(state.active===c.id)renderMessages();renderChats();
  }).on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages'},payload=>{const m=payload.new;const c=state.chats.find(x=>x.id===m.conversation_id);const local=c?.messages.find(x=>x.id===m.id);if(local){local.text=m.body;local.edited=true;if(state.active===c.id)renderMessages();renderChats()}}).on('postgres_changes',{event:'DELETE',schema:'public',table:'messages'},payload=>{const old=payload.old;for(const c of state.chats){const at=c.messages.findIndex(x=>x.id===old.id);if(at>=0){c.messages.splice(at,1);if(c.pinnedMessageId===old.id)c.pinnedMessageId=null;if(state.active===c.id)renderMessages();renderChats();break}}}).on('postgres_changes',{event:'*',schema:'public',table:'conversation_members',filter:'user_id=eq.'+currentUser.id},()=>{loadOnlineChats().catch(err=>console.warn('Conversation membership refresh failed:',err))}).on('postgres_changes',{event:'INSERT',schema:'public',table:'conversations'},()=>{loadOnlineChats().catch(err=>console.warn('New conversation refresh failed:',err))}).on('postgres_changes',{event:'UPDATE',schema:'public',table:'conversations'},()=>{loadOnlineChats().catch(err=>console.warn('Conversation update refresh failed:',err))}).on('postgres_changes',{event:'DELETE',schema:'public',table:'conversations'},()=>{loadOnlineChats().catch(err=>console.warn('Conversation removal refresh failed:',err))}).on('postgres_changes',{event:'*',schema:'public',table:'message_reactions'},payload=>{
@@ -2355,6 +2406,14 @@ async function startOnline(){
     const chat=state.chats.find(x=>x.messages.some(m=>m.id===row.message_id));
     if(chat&&state.active===chat.id)renderMessages();
    });
+ }).on('postgres_changes',{event:'INSERT',schema:'public',table:'message_reads'},payload=>{
+   const row=payload.new;
+   if(!row||row.user_id===currentUser.id)return;
+   const chat=state.chats.find(x=>x.messages.some(message=>String(message.id)===String(row.message_id)));
+   const message=chat?.messages.find(x=>String(x.id)===String(row.message_id));
+   if(!message||!message.mine)return;
+   message.readCount=(Number(message.readCount)||0)+1;
+   if(state.active===chat.id)renderMessages();
  }).subscribe();
 }
 
@@ -2729,7 +2788,7 @@ async function uploadAndSendFile(file,kind='media'){
   else toast('آماده‌سازی یا بررسی فایل ناموفق بود: '+detail);
  }
 }
-async function sendMessage(){const input=$('#messageInput'),text=input.value.trim();if(!text)return;const c=activeChat();if(!c){toast('اول یک گفت‌وگو انتخاب کن');return}if(!remoteMode||!currentUser||!c.remote){authModal();toast('برای ارسال پیام واقعی، اول وارد حساب آنلاین شو');return}const {data:sent,error}=await supabaseClient.from('messages').insert({conversation_id:c.id,sender_id:currentUser.id,body:text,reply_to_id:state.reply||null}).select('id,created_at').single();if(error){toast('ارسال ناموفق بود: '+error.message);return}c.messages.push({id:sent.id,text,mine:true,senderId:currentUser.id,senderName:currentDisplayName,time:new Date(sent.created_at).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}),reactions:[],reply:state.reply||null});state.reply=null;input.value='';input.style.height='auto';if(state.drafts)delete state.drafts[c.id];save();renderChats();renderMessages();if(c.isBot){const {data:botReplyId,error:botError}=await supabaseClient.rpc('respond_to_bot',{p_conversation_id:c.id,p_message:text});if(botError){toast('پیام به بات رسید، اما پاسخ بات ناموفق بود: '+botError.message);return}if(botReplyId){const {data:reply}=await supabaseClient.from('messages').select('id,body,sender_id,created_at').eq('id',botReplyId).maybeSingle();if(reply&&!c.messages.some(x=>x.id===reply.id)){c.messages.push({id:reply.id,text:reply.body,senderId:null,senderName:c.name,mine:false,time:new Date(reply.created_at).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}),reactions:[]});renderMessages();renderChats()}}}}
+async function sendMessage(){const input=$('#messageInput'),text=input.value.trim();if(!text)return;const c=activeChat();if(!c){toast('اول یک گفت‌وگو انتخاب کن');return}if(!remoteMode||!currentUser||!c.remote){authModal();toast('برای ارسال پیام واقعی، اول وارد حساب آنلاین شو');return}const {data:sent,error}=await supabaseClient.from('messages').insert({conversation_id:c.id,sender_id:currentUser.id,body:text,reply_to_id:state.reply||null}).select('id,created_at').single();if(error){toast('ارسال ناموفق بود: '+error.message);return}c.messages.push({id:sent.id,text,mine:true,senderId:currentUser.id,senderName:currentDisplayName,time:new Date(sent.created_at).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}),reactions:[],readCount:0,readByMe:false,reply:state.reply||null});state.reply=null;input.value='';input.style.height='auto';if(state.drafts)delete state.drafts[c.id];save();renderChats();renderMessages();if(c.isBot){const {data:botReplyId,error:botError}=await supabaseClient.rpc('respond_to_bot',{p_conversation_id:c.id,p_message:text});if(botError){toast('پیام به بات رسید، اما پاسخ بات ناموفق بود: '+botError.message);return}if(botReplyId){const {data:reply}=await supabaseClient.from('messages').select('id,body,sender_id,created_at').eq('id',botReplyId).maybeSingle();if(reply&&!c.messages.some(x=>x.id===reply.id)){c.messages.push({id:reply.id,text:reply.body,senderId:null,senderName:c.name,mine:false,time:new Date(reply.created_at).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}),reactions:[]});renderMessages();renderChats()}}}}
 async function scheduledMessagesModal(){
  const chat=activeChat();
  if(!chat){toast('اول یک گفت‌وگو باز کن');return}
@@ -4329,4 +4388,4 @@ body.dark .secondary{background:#263441!important;color:#e8eef3!important}
 </body>
 
 
-<!-- IranGram 1.3.24 CI validation trigger -->
+<!-- IranGram 1.3.25 CI validation trigger -->

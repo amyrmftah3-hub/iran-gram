@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
     private static final String NOTIFICATION_CHANNEL_ID = "irangram_messages";
     private int nextNotificationId = 1000;
     private static final int FILE_CHOOSER_REQUEST = 42;
-    private static final String APP_URL = "https://appassets.androidplatform.net/assets/app.html?v=1.3.23";
+    private static final String APP_URL = "https://appassets.androidplatform.net/assets/app.html?v=1.3.24";
     private static final String RELEASE_API = "https://api.github.com/repos/amyrmftah3-hub/iran-gram/releases/latest";
     private static final String RELEASE_DOWNLOAD_PREFIX = "https://github.com/amyrmftah3-hub/iran-gram/releases/download/";
     private static final String UPDATE_PREFS = "irangram_updates";
@@ -357,12 +357,20 @@ public class MainActivity extends Activity {
         root.addView(webView, 0, new FrameLayout.LayoutParams(-1, -1));
     }
 
+    private boolean isTrustedLocalPage() {
+        // Called only on the Android UI thread.
+        if (Looper.myLooper() != Looper.getMainLooper() || isFinishing() || isDestroyed()) return false;
+        WebView current = webView;
+        if (current == null) return false;
+        String currentUrl = String.valueOf(current.getUrl());
+        return currentUrl.startsWith("https://appassets.androidplatform.net/assets/");
+    }
+
     private final class AndroidNotificationBridge {
         @JavascriptInterface
         public void requestContacts() {
-            String currentUrl = webView == null ? "" : String.valueOf(webView.getUrl());
-            if (!currentUrl.startsWith("https://appassets.androidplatform.net/assets/")) return;
             runOnUiThread(() -> {
+                if (!isTrustedLocalPage()) return;
                 if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) sendContactsToWeb();
                 else ActivityCompat.requestPermissions(MainActivity.this, new String[]{Manifest.permission.READ_CONTACTS}, CONTACTS_PERMISSION_REQUEST);
             });
@@ -370,11 +378,10 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void dialNumber(String number) {
-            String currentUrl = webView == null ? "" : String.valueOf(webView.getUrl());
-            if (!currentUrl.startsWith("https://appassets.androidplatform.net/assets/")) return;
             String safe = number == null ? "" : number.replaceAll("[^0-9+*#]", "");
             if (safe.isEmpty() || safe.length() > 32) return;
             runOnUiThread(() -> {
+                if (!isTrustedLocalPage()) return;
                 try { startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(safe)))); }
                 catch (Exception e) { Toast.makeText(MainActivity.this, "بازکردن شماره‌گیر ممکن نشد.", Toast.LENGTH_SHORT).show(); }
             });
@@ -382,16 +389,18 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void requestPermission() {
-            String currentUrl = webView == null ? "" : String.valueOf(webView.getUrl());
-            if (!currentUrl.startsWith("https://appassets.androidplatform.net/assets/")) return;
-            runOnUiThread(() -> requestNativeNotificationPermission());
+            runOnUiThread(() -> {
+                if (!isTrustedLocalPage()) return;
+                requestNativeNotificationPermission();
+            });
         }
 
         @JavascriptInterface
         public void showNotification(String title, String body) {
-            String currentUrl = webView == null ? "" : String.valueOf(webView.getUrl());
-            if (!currentUrl.startsWith("https://appassets.androidplatform.net/assets/")) return;
-            runOnUiThread(() -> showNativeNotification(title, body));
+            runOnUiThread(() -> {
+                if (!isTrustedLocalPage()) return;
+                showNativeNotification(title, body);
+            });
         }
 
         @JavascriptInterface
@@ -400,8 +409,7 @@ public class MainActivity extends Activity {
             // Read WebView state only on the UI thread to avoid Java bridge exceptions.
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed() || webView == null) return;
-                String currentUrl = String.valueOf(webView.getUrl());
-                if (!currentUrl.startsWith("https://appassets.androidplatform.net/assets/")) return;
+                if (!isTrustedLocalPage()) return;
                 try {
                     if (!updateExecutor.isShutdown()) {
                         updateExecutor.execute(() -> fetchLatestRelease());
@@ -414,21 +422,23 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void downloadUpdate(String downloadUrl) {
-            String currentUrl = webView == null ? "" : String.valueOf(webView.getUrl());
-            if (!currentUrl.startsWith("https://appassets.androidplatform.net/assets/")) return;
             if (downloadUrl == null || !downloadUrl.startsWith(RELEASE_DOWNLOAD_PREFIX)
                     || !downloadUrl.endsWith("/app-release.apk")) {
                 runOnUiThread(() -> Toast.makeText(MainActivity.this, "لینک به‌روزرسانی معتبر نیست.", Toast.LENGTH_LONG).show());
                 return;
             }
-            runOnUiThread(() -> startUpdateDownload(downloadUrl));
+            runOnUiThread(() -> {
+                if (!isTrustedLocalPage()) return;
+                startUpdateDownload(downloadUrl);
+            });
         }
 
         @JavascriptInterface
         public void installDownloadedUpdate() {
-            String currentUrl = webView == null ? "" : String.valueOf(webView.getUrl());
-            if (!currentUrl.startsWith("https://appassets.androidplatform.net/assets/")) return;
-            runOnUiThread(() -> installDownloadedUpdateNow());
+            runOnUiThread(() -> {
+                if (!isTrustedLocalPage()) return;
+                installDownloadedUpdateNow();
+            });
         }
     }
 

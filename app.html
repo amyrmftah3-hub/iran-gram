@@ -2304,8 +2304,12 @@ async function recordChannelPostViews(chat){
  const {data,error:countError}=await supabaseClient.rpc('get_channel_post_view_counts',{p_message_ids:ids});
  if(countError){console.warn('Refresh channel post view counts failed',countError.message);return}
  const counts=new Map((data||[]).map(row=>[row.message_id,Number(row.view_count)||0]));
- for(const message of unseen)message.viewCount=counts.get(message.id)||0;
- if(state.active===chat.id)renderMessages();
+ for(const message of unseen){
+  message.viewCount=counts.get(message.id)||0;
+  const article=Array.from(host.querySelectorAll('article.msg[data-msg]')).find(element=>String(element.dataset.msg)===String(message.id));
+  const label=article?.querySelector('.channel-view-count');
+  if(label)label.textContent='👁 '+Number(message.viewCount||0).toLocaleString('fa-IR');
+ }
 }
 document.addEventListener('visibilitychange',()=>{
  if(document.visibilityState!=='visible')return;
@@ -2428,7 +2432,11 @@ async function startOnline(){
    const message=chat?.messages.find(x=>String(x.id)===String(row.message_id));
    if(!message||!message.mine)return;
    message.readCount=(Number(message.readCount)||0)+1;
-   if(state.active===chat.id)renderMessages();
+   if(state.active===chat.id){
+    const article=Array.from(document.querySelectorAll('article.msg[data-msg]')).find(element=>String(element.dataset.msg)===String(message.id));
+    const tick=article?.querySelector('.read-receipt');
+    if(tick){tick.classList.add('is-read');tick.textContent='✓✓';tick.title=Number(message.readCount).toLocaleString('fa-IR')+' نفر پیام را دیدند'}
+   }
  }).subscribe();
 }
 

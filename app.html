@@ -2273,7 +2273,7 @@ async function loadOnlineChats(){
 }
 async function recordChannelActivity(channelId){if(!remoteMode||!currentUser||!channelId)return;const {error}=await supabaseClient.rpc('record_channel_activity',{p_channel_id:channelId});if(error){console.warn('Channel activity update failed',error.message);return}const {data}=await supabaseClient.rpc('get_channel_verification_status');const status=(data||[]).find(x=>x.channel_id===channelId),c=state.chats.find(x=>x.id===channelId);if(status&&c){c.verified=status.is_verified;c.active_users_30d=status.active_users_30d;renderChats()}}
 async function markChatReadReceipts(chat){
- if(!remoteMode||!currentUser||!chat?.remote||chat.type==='channels')return;
+ if(!remoteMode||!currentUser||!chat?.remote||chat.type==='channels'||state.active!==chat.id||document.visibilityState!=='visible')return;
  const pending=chat.messages.filter(message=>message.id&&!message.mine&&!message.readByMe);
  if(!pending.length)return;
  const rows=pending.map(message=>({message_id:message.id,user_id:currentUser.id}));
@@ -2282,7 +2282,7 @@ async function markChatReadReceipts(chat){
  for(const message of pending)message.readByMe=true;
 }
 async function recordChannelPostViews(chat){
- if(!remoteMode||!currentUser||!chat?.remote||chat.type!=='channels')return;
+ if(!remoteMode||!currentUser||!chat?.remote||chat.type!=='channels'||state.active!==chat.id||document.visibilityState!=='visible')return;
  const allIds=chat.messages.filter(message=>message.id).map(message=>message.id);
  const unseen=chat.messages.filter(message=>message.id&&!message.mine&&!message.viewedByMe);
  if(unseen.length){
@@ -2298,6 +2298,12 @@ async function recordChannelPostViews(chat){
  for(const message of chat.messages)message.viewCount=counts.get(message.id)||0;
  if(state.active===chat.id)renderMessages();
 }
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState!=='visible')return;
+ const chat=activeChat();if(!chat||!remoteMode||!chat.remote)return;
+ if(chat.type==='channels')recordChannelPostViews(chat).catch(error=>console.warn('Foreground channel view update failed',error));
+ else markChatReadReceipts(chat).catch(error=>console.warn('Foreground read receipt update failed',error));
+});
 
 async function youtubeRewardModal(){
  if(!remoteMode||!currentUser){authModal();return}
@@ -4275,10 +4281,24 @@ body.dark .secondary{background:#263441!important;color:#e8eef3!important}
  }
  function openGifPicker(){
   const makeCards=items=>items.map(item=>'<button class="gif-card" type="button" data-send-gif="'+item.id+'"><img loading="lazy" src="'+gifUrl(item.id)+'" alt="'+item.name+'"><span>'+item.name+'</span></button>').join('');
-  showModal('گیف‌های محبوب ایرانی','<p class="subtle">مجموعه‌ای از گیف‌های فارسی و ایرانی پرطرفدار از GIPHY؛ جست‌وجو کن یا از ویدیوی خودت گیف بساز.</p><input id="gifSearch" type="search" placeholder="جست‌وجوی گیف فارسی، خنده، تعجب..." style="width:100%;padding:11px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text)"><div class="gif-grid" id="gifGrid">'+makeCards(gifItems)+'</div><div class="gif-tools"><button class="secondary" id="makeOwnGif">＋ ساخت گیف از ویدیو</button><button class="secondary" id="pickGifFromDevice">＋ انتخاب گیف از گوشی</button><button class="secondary" data-close>بستن</button></div><input id="igGifFileInput" type="file" accept="image/gif,.gif" hidden><p class="subtle">این مجموعه بر اساس محبوبیت و بازدید عمومی در GIPHY انتخاب شده؛ آمار تعداد ارسال در تلگرام برای هر گیف در دسترس عمومی نیست.</p>');
+  showModal('گیف‌های محبوب ایرانی','<p class="subtle">مجموعه‌ای از گیف‌های فارسی و ایرانی پرطرفدار از GIPHY؛ جست‌وجو کن یا از ویدیوی خودت گیف بساز.</p><input id="gifSearch" type="search" placeholder="جست‌وجوی گیف فارسی، خنده، تعجب..." style="width:100%;padding:11px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text)"><div class="gif-grid" id="gifGrid">'+makeCards(gifItems)+'</div><div style="display:flex;gap:8px;margin-top:12px"><input id="igGifDirectUrl" type="url" inputmode="url" placeholder="لینک مستقیم فایل GIF را وارد کن" style="flex:1;min-width:0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text)"><button class="secondary" id="sendGifDirectUrl" type="button">ارسال لینک</button></div><div class="gif-tools"><button class="secondary" id="makeOwnGif">＋ ساخت گیف از ویدیو</button><button class="secondary" id="pickGifFromDevice">＋ انتخاب گیف از گوشی</button><button class="secondary" data-close>بستن</button></div><input id="igGifFileInput" type="file" accept="image/gif,.gif" hidden><p class="subtle">این مجموعه بر اساس محبوبیت و بازدید عمومی در GIPHY انتخاب شده؛ آمار تعداد ارسال در تلگرام برای هر گیف در دسترس عمومی نیست.</p>');
   const bindGifButtons=()=>$('#gifGrid').querySelectorAll('[data-send-gif]').forEach(button=>button.onclick=()=>{const item=gifItems.find(x=>x.id===button.dataset.sendGif);if(item)sendFeaturedGif(item.id,item.name.replace(/[^\u0600-\u06FFa-zA-Z0-9]/g,'_'))});
   $('#gifSearch').oninput=()=>{const term=$('#gifSearch').value.trim().toLowerCase();const matches=gifItems.filter(item=>(item.name+' '+item.tags).toLowerCase().includes(term));$('#gifGrid').innerHTML=makeCards(matches)||'<p class="subtle">گیفی با این عبارت پیدا نشد.</p>';bindGifButtons()};
   bindGifButtons();
+  $('#sendGifDirectUrl').onclick=async()=>{
+   const field=$('#igGifDirectUrl'),button=$('#sendGifDirectUrl'),url=safeHttpsUrl(field.value.trim());
+   if(!url){toast('لینک HTTPS معتبر وارد کن');return}
+   button.disabled=true;button.textContent='در حال دریافت…';
+   try{
+    const response=await fetch(url,{mode:'cors'});
+    if(!response.ok)throw new Error('دریافت فایل ناموفق بود');
+    const blob=await response.blob();
+    if(blob.type!=='image/gif'&&!/\.gif(?:$|[?#])/i.test(url))throw new Error('این لینک مستقیم فایل GIF نیست');
+    if(!blob.size||blob.size>50*1024*1024)throw new Error('حجم فایل باید کمتر از ۵۰ مگابایت باشد');
+    const file=new File([blob],'IranGram-shared-'+Date.now()+'.gif',{type:'image/gif'});
+    closeModal();await uploadAndSendFile(file,'media');
+   }catch(error){console.warn('Direct GIF import failed',error);toast('دریافت این GIF ممکن نشد؛ لینک مستقیم و دسترسی CORS منبع را بررسی کن');button.disabled=false;button.textContent='ارسال لینک'}
+  };
   $('#makeOwnGif').onclick=openGifCreator;
   $('#pickGifFromDevice').onclick=()=>$('#igGifFileInput').click();
   $('#igGifFileInput').onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;const mime=iranGramFileMime(file);if(mime!=='image/gif'&&!/\.gif$/i.test(file.name||'')){toast('فقط فایل GIF انتخاب کن');return}if(file.size>50*1024*1024){toast('حجم گیف باید کمتر از ۵۰ مگابایت باشد');return}closeModal();await uploadAndSendFile(file,'media')};

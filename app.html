@@ -2030,6 +2030,11 @@ function renderMessages(){
  $('#messages').scrollTop=$('#messages').scrollHeight;
  const active=activeChat();if(active)refreshMediaUrls(active)
 }
+let channelViewScrollTimer=null;
+$('#messages').addEventListener('scroll',()=>{
+ if(channelViewScrollTimer)clearTimeout(channelViewScrollTimer);
+ channelViewScrollTimer=setTimeout(()=>{const chat=activeChat();if(chat?.type==='channels')recordChannelPostViews(chat).catch(error=>console.warn('Scroll channel view update failed',error))},220);
+},{passive:true});
 document.addEventListener('click',async e=>{
  const report=e.target.closest('[data-report-message]');
  if(!report)return;
@@ -2283,19 +2288,23 @@ async function markChatReadReceipts(chat){
 }
 async function recordChannelPostViews(chat){
  if(!remoteMode||!currentUser||!chat?.remote||chat.type!=='channels'||state.active!==chat.id||document.visibilityState!=='visible')return;
- const allIds=chat.messages.filter(message=>message.id).map(message=>message.id);
- const unseen=chat.messages.filter(message=>message.id&&!message.mine&&!message.viewedByMe);
- if(unseen.length){
-  const rows=unseen.map(message=>({message_id:message.id,user_id:currentUser.id}));
-  const {error}=await supabaseClient.from('channel_post_views').upsert(rows,{onConflict:'message_id,user_id',ignoreDuplicates:true});
-  if(error){console.warn('Record channel post views failed',error.message);return}
-  for(const message of unseen)message.viewedByMe=true;
- }
- if(!allIds.length)return;
- const {data,error}=await supabaseClient.rpc('get_channel_post_view_counts',{p_message_ids:allIds});
- if(error){console.warn('Refresh channel post view counts failed',error.message);return}
+ const host=$('#messages');if(!host)return;
+ const hostRect=host.getBoundingClientRect();
+ const visibleIds=new Set(Array.from(host.querySelectorAll('article.msg[data-msg]')).filter(element=>{
+  const rect=element.getBoundingClientRect();
+  return rect.bottom>hostRect.top+8&&rect.top<hostRect.bottom-8;
+ }).map(element=>String(element.dataset.msg)));
+ const unseen=chat.messages.filter(message=>message.id&&visibleIds.has(String(message.id))&&!message.mine&&!message.viewedByMe);
+ if(!unseen.length)return;
+ const rows=unseen.map(message=>({message_id:message.id,user_id:currentUser.id}));
+ const {error}=await supabaseClient.from('channel_post_views').upsert(rows,{onConflict:'message_id,user_id',ignoreDuplicates:true});
+ if(error){console.warn('Record channel post views failed',error.message);return}
+ for(const message of unseen)message.viewedByMe=true;
+ const ids=unseen.map(message=>message.id);
+ const {data,error:countError}=await supabaseClient.rpc('get_channel_post_view_counts',{p_message_ids:ids});
+ if(countError){console.warn('Refresh channel post view counts failed',countError.message);return}
  const counts=new Map((data||[]).map(row=>[row.message_id,Number(row.view_count)||0]));
- for(const message of chat.messages)message.viewCount=counts.get(message.id)||0;
+ for(const message of unseen)message.viewCount=counts.get(message.id)||0;
  if(state.active===chat.id)renderMessages();
 }
 document.addEventListener('visibilitychange',()=>{

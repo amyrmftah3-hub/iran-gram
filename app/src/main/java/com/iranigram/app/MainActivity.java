@@ -68,7 +68,8 @@ public class MainActivity extends Activity {
     private static final String NOTIFICATION_CHANNEL_ID = "irangram_messages";
     private int nextNotificationId = 1000;
     private static final int FILE_CHOOSER_REQUEST = 42;
-    private static final String APP_URL = "https://appassets.androidplatform.net/assets/app.html?v=1.3.26";
+    private static final String APP_URL = "https://appassets.androidplatform.net/assets/app.html?v=1.3.27";
+    private static final String LIVE_APP_URL = "https://amyrmftah3-hub.github.io/iran-gram/app.html";
     private static final String RELEASE_API = "https://api.github.com/repos/amyrmftah3-hub/iran-gram/releases/latest";
     private static final String RELEASE_DOWNLOAD_PREFIX = "https://github.com/amyrmftah3-hub/iran-gram/releases/download/";
     private static final String UPDATE_PREFS = "irangram_updates";
@@ -117,7 +118,7 @@ public class MainActivity extends Activity {
     private String[] pendingAndroidPermissions = new String[0];
 
     private final Runnable loadTimeout = () -> {
-        if (!pageLoaded) showError("بارگذاری ایرانگرام بیشتر از حد معمول طول کشید. اتصال اینترنت را بررسی کن و دوباره بزن.");
+        if (!pageLoaded && !tryLoadBundledFallback()) showError("بارگذاری ایرانگرام بیشتر از حد معمول طول کشید. اتصال اینترنت را بررسی کن و دوباره بزن.");
     };
 
     @Override
@@ -217,6 +218,18 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (isTrustedAppUrl(uri.toString())) return false;
+                if (request.isForMainFrame()) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
+                    catch (Exception ignored) {}
+                    return true;
+                }
+                return false;
+            }
+
+            @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 pageLoaded = false;
                 showLoading("در حال باز کردن ایرانگرام...");
@@ -236,7 +249,7 @@ public class MainActivity extends Activity {
                 super.onReceivedError(view, request, error);
                 if (request.isForMainFrame()) {
                     handler.removeCallbacks(loadTimeout);
-                    showError("اتصال به سرور برقرار نشد. اینترنت را بررسی کن و دوباره تلاش کن.");
+                    if (!tryLoadBundledFallback()) showError("اتصال به سرور برقرار نشد. اینترنت را بررسی کن و دوباره تلاش کن.");
                 }
             }
 
@@ -245,7 +258,7 @@ public class MainActivity extends Activity {
                 super.onReceivedHttpError(view, request, response);
                 if (request.isForMainFrame()) {
                     handler.removeCallbacks(loadTimeout);
-                    showError("سرور ایرانگرام پاسخ مناسب نداد (کد " + response.getStatusCode() + "). دوباره تلاش کن.");
+                    if (!tryLoadBundledFallback()) showError("سرور ایرانگرام پاسخ مناسب نداد (کد " + response.getStatusCode() + "). دوباره تلاش کن.");
                 }
             }
 
@@ -253,7 +266,7 @@ public class MainActivity extends Activity {
             public void onReceivedSslError(WebView view, SslErrorHandler sslHandler, SslError error) {
                 sslHandler.cancel();
                 handler.removeCallbacks(loadTimeout);
-                showError("اتصال امن برقرار نشد. تاریخ و ساعت گوشی و اینترنت را بررسی کن.");
+                if (!tryLoadBundledFallback()) showError("اتصال امن برقرار نشد. تاریخ و ساعت گوشی و اینترنت را بررسی کن.");
             }
 
             @Override
@@ -357,13 +370,35 @@ public class MainActivity extends Activity {
         root.addView(webView, 0, new FrameLayout.LayoutParams(-1, -1));
     }
 
+    private boolean isTrustedAppUrl(String value) {
+        if (value == null) return false;
+        Uri uri = Uri.parse(value);
+        String scheme = uri.getScheme();
+        String host = uri.getHost();
+        String path = uri.getPath() == null ? "" : uri.getPath();
+        boolean localAsset = "https".equalsIgnoreCase(scheme)
+                && "appassets.androidplatform.net".equalsIgnoreCase(host)
+                && path.startsWith("/assets/");
+        boolean liveWebsite = "https".equalsIgnoreCase(scheme)
+                && "amyrmftah3-hub.github.io".equalsIgnoreCase(host)
+                && path.startsWith("/iran-gram/");
+        return localAsset || liveWebsite;
+    }
+
     private boolean isTrustedLocalPage() {
-        // Called only on the Android UI thread.
+        // The bridge is available only to the bundled app or the exact HTTPS GitHub Pages app origin.
         if (Looper.myLooper() != Looper.getMainLooper() || isFinishing() || isDestroyed()) return false;
         WebView current = webView;
-        if (current == null) return false;
-        String currentUrl = String.valueOf(current.getUrl());
-        return currentUrl.startsWith("https://appassets.androidplatform.net/assets/");
+        return current != null && isTrustedAppUrl(current.getUrl());
+    }
+
+    private boolean tryLoadBundledFallback() {
+        if (webView == null) return false;
+        String currentUrl = webView.getUrl();
+        if (currentUrl == null || !currentUrl.startsWith(LIVE_APP_URL)) return false;
+        webView.stopLoading();
+        webView.loadUrl(APP_URL);
+        return true;
     }
 
     private final class AndroidNotificationBridge {
@@ -646,7 +681,10 @@ public class MainActivity extends Activity {
         showLoading("در حال اتصال به ایرانگرام...");
         handler.removeCallbacks(loadTimeout);
         handler.postDelayed(loadTimeout, 30000);
-        webView.loadUrl(APP_URL);
+        java.util.HashMap<String, String> headers = new java.util.HashMap<>();
+        headers.put("Cache-Control", "no-cache");
+        headers.put("Pragma", "no-cache");
+        webView.loadUrl(LIVE_APP_URL + "?live=" + System.currentTimeMillis(), headers);
     }
 
     @Override
